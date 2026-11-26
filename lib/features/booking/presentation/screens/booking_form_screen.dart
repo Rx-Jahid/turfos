@@ -69,7 +69,8 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
   @override
   Widget build(BuildContext context) {
     final slots = ref.watch(slotsListProvider);
-    final currentSlot = slots.firstWhere((s) => s.index == _slotIndex, orElse: () => slots.first);
+    final currentSlot = slots.firstWhere((s) => s.index == _slotIndex,
+        orElse: () => slots.first);
     final selectedDate = ref.watch(selectedDateProvider);
 
     final slotPrice = currentSlot.defaultPrice;
@@ -79,14 +80,17 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
       discountVal,
       _discountType == DiscountType.percentage,
     );
-    final payable = (slotPrice - discountAmount).clamp(0.0, double.infinity).toDouble();
+    final payable =
+        (slotPrice - discountAmount).clamp(0.0, double.infinity).toDouble();
     final advance = double.tryParse(_advanceController.text) ?? 0;
     final due = (payable - advance).clamp(0.0, double.infinity).toDouble();
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(widget.bookingId == null ? AppStrings.bookingForm : AppStrings.editBooking),
+        title: Text(widget.bookingId == null
+            ? AppStrings.bookingForm
+            : AppStrings.editBooking),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
       ),
@@ -98,7 +102,7 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
             // Name
             AppTextField(
               label: AppStrings.customerName,
-              hint: 'কাস্টমারের নাম',
+              hint: 'কাস্টমারের নাম ',
               controller: _nameController,
             ),
 
@@ -120,11 +124,15 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
             // Date & Slot Selector
             const Text(
               AppStrings.dateTime,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textPrimary),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textPrimary),
             ),
             const SizedBox(height: 6),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSizes.lg, vertical: AppSizes.md),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSizes.lg, vertical: AppSizes.md),
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(AppSizes.radiusMd),
@@ -135,10 +143,14 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                   Expanded(
                     child: Text(
                       '${AppDateUtils.formatFullDateBn(selectedDate)} · ${currentSlot.timeRange}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.ink),
+                      style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink),
                     ),
                   ),
-                  const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textTertiary),
+                  const Icon(Icons.keyboard_arrow_down_rounded,
+                      color: AppColors.textTertiary),
                 ],
               ),
             ),
@@ -147,7 +159,10 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
             // Status Selector (Hold, Advance, Paid)
             const Text(
               AppStrings.status,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textPrimary),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textPrimary),
             ),
             const SizedBox(height: 6),
             Row(
@@ -164,7 +179,10 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
             // Discount Row
             const Text(
               AppStrings.discount,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textPrimary),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textPrimary),
             ),
             const SizedBox(height: 6),
             Row(
@@ -191,8 +209,10 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      suffixText: _discountType == DiscountType.percentage ? '%' : '৳',
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      suffixText:
+                          _discountType == DiscountType.percentage ? '%' : '৳',
                     ),
                   ),
                 ),
@@ -210,7 +230,8 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
               ),
               child: Column(
                 children: [
-                  _calcRow(AppStrings.slotPrice, CurrencyFormatter.format(slotPrice)),
+                  _calcRow(AppStrings.slotPrice,
+                      CurrencyFormatter.format(slotPrice)),
                   const SizedBox(height: 8),
                   if (discountAmount > 0) ...[
                     _calcRow(
@@ -276,8 +297,12 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                         endTime: currentSlot.endTime,
                         slotPrice: slotPrice,
                         status: _status,
-                        customerName: _nameController.text.trim().isEmpty ? 'কাস্টমার' : _nameController.text.trim(),
-                        customerPhone: _phoneController.text.trim().isEmpty ? '01700-000000' : _phoneController.text.trim(),
+                        customerName: _nameController.text.trim().isEmpty
+                            ? 'কাস্টমার'
+                            : _nameController.text.trim(),
+                        customerPhone: _phoneController.text.trim().isEmpty
+                            ? '01700-000000'
+                            : _phoneController.text.trim(),
                         customerAddress: _addressController.text.trim(),
                         discountType: _discountType,
                         discountValue: discountVal,
@@ -286,7 +311,9 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                         advance: advance,
                         due: due,
                       );
-                      ref.read(bookingsProvider.notifier).saveBooking(newBooking);
+                      ref
+                          .read(bookingsProvider.notifier)
+                          .saveBooking(newBooking);
                       context.pop();
                     },
                     child: const Text(AppStrings.save),
@@ -357,7 +384,8 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
     );
   }
 
-  Widget _calcRow(String label, String value, {bool isBold = false, Color? valueColor}) {
+  Widget _calcRow(String label, String value,
+      {bool isBold = false, Color? valueColor}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
