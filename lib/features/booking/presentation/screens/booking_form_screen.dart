@@ -11,6 +11,7 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/helpers.dart';
 import '../../../../shared/widgets/app_text_field.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/booking_model.dart';
 import '../providers/booking_provider.dart';
 
@@ -68,13 +69,17 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final currentUser = ref.watch(currentUserProvider);
+    final canDiscount = currentUser.hasDiscountPermission;
+    final canEditBooking = currentUser.hasBookingPermission;
     final slots = ref.watch(slotsListProvider);
     final currentSlot = slots.firstWhere((s) => s.index == _slotIndex,
         orElse: () => slots.first);
     final selectedDate = ref.watch(selectedDateProvider);
 
     final slotPrice = currentSlot.defaultPrice;
-    final discountVal = double.tryParse(_discountController.text) ?? 0;
+    final discountVal =
+        canDiscount ? (double.tryParse(_discountController.text) ?? 0) : 0.0;
     final discountAmount = Helpers.calculateDiscount(
       slotPrice,
       discountVal,
@@ -91,7 +96,10 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
         title: Text(widget.bookingId == null
             ? AppStrings.bookingForm
             : AppStrings.editBooking),
-        backgroundColor: AppColors.primary,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppColors.headerGradient),
+        ),
         foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
@@ -177,46 +185,67 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
             const SizedBox(height: AppSizes.lg),
 
             // Discount Row
-            const Text(
-              AppStrings.discount,
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 6),
             Row(
               children: [
-                // Type toggle (৳ টাকা / % শতাংশ)
-                Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Row(
-                    children: [
-                      _buildDiscountTypeTab(DiscountType.amount, '৳ টাকা'),
-                      _buildDiscountTypeTab(DiscountType.percentage, '% শতাংশ'),
-                    ],
-                  ),
+                const Text(
+                  AppStrings.discount,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary),
                 ),
-                const SizedBox(width: AppSizes.md),
-                // Value Input
-                Expanded(
-                  child: TextField(
-                    controller: _discountController,
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      suffixText:
-                          _discountType == DiscountType.percentage ? '%' : '৳',
-                    ),
+                if (!canDiscount) ...[
+                  const SizedBox(width: 8),
+                  const Text(
+                    '(ডিসকাউন্টের অনুমতি নেই)',
+                    style: TextStyle(fontSize: 11, color: AppColors.danger),
                   ),
-                ),
+                ],
               ],
+            ),
+            const SizedBox(height: 6),
+            AbsorbPointer(
+              absorbing: !canDiscount,
+              child: Opacity(
+                opacity: canDiscount ? 1.0 : 0.5,
+                child: Row(
+                  children: [
+                    // Type toggle (৳ টাকা / % শতাংশ)
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          _buildDiscountTypeTab(DiscountType.amount, '৳ টাকা'),
+                          _buildDiscountTypeTab(
+                              DiscountType.percentage, '% শতাংশ'),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSizes.md),
+                    // Value Input
+                    Expanded(
+                      child: TextField(
+                        controller: _discountController,
+                        enabled: canDiscount,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          suffixText:
+                              _discountType == DiscountType.percentage
+                                  ? '%'
+                                  : '৳',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: AppSizes.lg),
 
@@ -288,7 +317,9 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                 const SizedBox(width: AppSizes.md),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: !canEditBooking
+                        ? null
+                        : () {
                       final newBooking = BookingModel(
                         id: widget.bookingId ?? Helpers.generateId(),
                         slotIndex: _slotIndex,
@@ -310,6 +341,10 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                         payable: payable,
                         advance: advance,
                         due: due,
+                        bookedByName: currentUser.name.trim().isNotEmpty
+                            ? currentUser.name.trim()
+                            : currentUser.userId,
+                        bookedByUserId: currentUser.userId,
                       );
                       ref
                           .read(bookingsProvider.notifier)

@@ -1,180 +1,324 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
-import '../../../../core/router/route_names.dart';
+import '../../../../core/constants/slot_config.dart';
+import '../../../../core/enums/slot_period.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/date_utils.dart';
 import '../../../../shared/widgets/liquid_glass_container.dart';
+import '../../../../shared/widgets/loading_widget.dart';
+import '../../../../shared/widgets/notification_bell_button.dart';
 import '../../../../shared/widgets/turf_header_background.dart';
+import '../../../accounts/presentation/providers/accounts_provider.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../booking/presentation/providers/booking_provider.dart';
 
-class ReportsScreen extends StatefulWidget {
+class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
 
   @override
-  State<ReportsScreen> createState() => _ReportsScreenState();
+  ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
 }
 
-class _ReportsScreenState extends State<ReportsScreen> {
+class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   int _tabIndex = 2; // 0: দৈনিক, 1: সাপ্তাহিক, 2: মাসিক
+  late DateTime _focusedMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _focusedMonth = DateTime(now.year, now.month, 1);
+  }
+
+  void _changeMonth(int delta) {
+    setState(() {
+      _focusedMonth =
+          DateTime(_focusedMonth.year, _focusedMonth.month + delta, 1);
+    });
+  }
+
+  bool _isInSelectedRange(DateTime d) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(d.year, d.month, d.day);
+
+    if (_tabIndex == 0) {
+      return AppDateUtils.isSameDay(day, today);
+    } else if (_tabIndex == 1) {
+      final weekStart = today.subtract(const Duration(days: 6));
+      return !day.isBefore(weekStart) && !day.isAfter(today);
+    } else {
+      return day.year == _focusedMonth.year && day.month == _focusedMonth.month;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final allBookings = ref.watch(allBookingsProvider);
+    final allEntries = ref.watch(allAccountsEntriesProvider);
+    final isLoading = ref.watch(bookingsLoadingProvider) ||
+        ref.watch(accountsLoadingProvider);
+
+    final filteredBookings =
+        allBookings.where((b) => _isInSelectedRange(b.date)).toList();
+    final filteredEntries =
+        allEntries.where((e) => _isInSelectedRange(e.date)).toList();
+
+    // Compute dynamic income & expense from live Firestore data
+    double totalIncome = 0;
+    double totalExpense = 0;
+
+    for (final e in filteredEntries) {
+      if (e.isIncome) {
+        totalIncome += e.amount;
+      } else {
+        totalExpense += e.amount;
+      }
+    }
+
+    // Include booking advances if not already recorded in accounts entries
+    if (filteredEntries.isEmpty && filteredBookings.isNotEmpty) {
+      for (final b in filteredBookings) {
+        totalIncome += b.advance;
+      }
+    }
+
+    final netProfit = totalIncome - totalExpense;
+
+    // Compute dynamic slot utilization per period
+    final now = DateTime.now();
+    final daysInFocusMonth =
+        DateTime(_focusedMonth.year, _focusedMonth.month + 1, 0).day;
+    final periodDaysCount =
+        _tabIndex == 0 ? 1 : (_tabIndex == 1 ? 7 : daysInFocusMonth);
+
+    double calcUtilization(SlotPeriod period) {
+      final slotsInPeriod =
+          SlotConfig.defaultSlots.where((s) => s.period == period).length;
+      final totalCapacity = slotsInPeriod * periodDaysCount;
+      if (totalCapacity == 0) return 0;
+
+      int bookedCount = 0;
+      for (final b in filteredBookings) {
+        if (b.slotIndex >= 0 && b.slotIndex < SlotConfig.defaultSlots.length) {
+          if (SlotConfig.defaultSlots[b.slotIndex].period == period) {
+            bookedCount++;
+          }
+        }
+      }
+      return (bookedCount / totalCapacity).clamp(0.0, 1.0);
+    }
+
+    final morningUtil = calcUtilization(SlotPeriod.morning);
+    final middayUtil = calcUtilization(SlotPeriod.midday);
+    final nightUtil = calcUtilization(SlotPeriod.night);
+
+    // Daily income map for the focused month heatmap
+    final Map<int, double> dailyIncome = {};
+    for (final e in allEntries) {
+      if (e.isIncome &&
+          e.date.year == _focusedMonth.year &&
+          e.date.month == _focusedMonth.month) {
+        dailyIncome[e.date.day] = (dailyIncome[e.date.day] ?? 0) + e.amount;
+      }
+    }
+    if (dailyIncome.isEmpty) {
+      for (final b in allBookings) {
+        if (b.date.year == _focusedMonth.year &&
+            b.date.month == _focusedMonth.month) {
+          dailyIncome[b.date.day] = (dailyIncome[b.date.day] ?? 0) + b.advance;
+        }
+      }
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: LiquidGlassBackground(
         child: Column(
           children: [
-          // Top Lush Turf Stadium Header
-          TurfHeaderBackground(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSizes.lg),
-                    child: Column(
+            // Top Lush Turf Stadium Header
+            TurfHeaderBackground(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSizes.lg),
+                child: Column(
+                  children: [
+                    const Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Expanded(
+                          child: TurfHeaderBrandTitle(
+                            pageTitle: AppStrings.reports,
+                          ),
+                        ),
+                        SizedBox(width: AppSizes.sm),
+                        NotificationBellButton(),
+                      ],
+                    ),
+                    const SizedBox(height: AppSizes.md),
+
+                    // Tabs [দৈনিক | সাপ্তাহিক | মাসিক]
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          _tabButton(0, AppStrings.daily),
+                          _tabButton(1, AppStrings.weekly),
+                          _tabButton(2, AppStrings.monthly),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Scrollable Content
+            Expanded(
+              child: !ref.watch(currentUserProvider).hasReportsPermission
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(AppSizes.xl),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Expanded(
-                              child: TurfHeaderBrandTitle(
-                                pageTitle: AppStrings.reports,
+                            Icon(Icons.lock_outline_rounded,
+                                size: 48, color: AppColors.textTertiary),
+                            SizedBox(height: AppSizes.md),
+                            Text(
+                              'রিপোর্ট দেখার অনুমতি নেই',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
                               ),
                             ),
-                            const SizedBox(width: AppSizes.sm),
-                            GestureDetector(
-                              onTap: () => context.pushNamed(RouteNames.notifications),
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.18),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(Icons.notifications_outlined, color: Colors.white, size: 24),
-                                  ),
-                                  Positioned(
-                                    right: -2,
-                                    top: -2,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFE53935),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Text(
-                                        '6',
-                                        style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                            SizedBox(height: 4),
+                            Text(
+                              'অ্যাডমিনের কাছ থেকে রিপোর্ট দেখার অনুমতি নিন।',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textSecondary,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: AppSizes.md),
+                      ),
+                    )
+                  : isLoading
+                      ? const LoadingWidget()
+                      : ListView(
+                      physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics()),
+                      padding: const EdgeInsets.fromLTRB(
+                          AppSizes.lg, AppSizes.lg, AppSizes.lg, 96),
+                      children: [
+                        // Month navigation
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            IconButton(
+                              onPressed: () => _changeMonth(-1),
+                              icon: const Icon(Icons.chevron_left_rounded),
+                            ),
+                            Text(
+                              AppDateUtils.formatMonthYearBn(_focusedMonth),
+                              style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.ink),
+                            ),
+                            IconButton(
+                              onPressed: () => _changeMonth(1),
+                              icon: const Icon(Icons.chevron_right_rounded),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSizes.sm),
 
-                        // Tabs [দৈনিক | সাপ্তাহিক | মাসিক]
+                        // Calendar Heatmap Grid
+                        _buildHeatmapGrid(daysInFocusMonth, dailyIncome, now),
+                        const SizedBox(height: AppSizes.sm),
+
+                        // Heatmap Legend (কম -> বেশি)
+                        Row(
+                          children: [
+                            const Text('কম',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary)),
+                            const SizedBox(width: 8),
+                            _legendBox(const Color(0xFFFDF0F3)),
+                            const SizedBox(width: 4),
+                            _legendBox(const Color(0xFFFAD1DC)),
+                            const SizedBox(width: 4),
+                            _legendBox(AppColors.primaryAccent),
+                            const SizedBox(width: 4),
+                            _legendBox(AppColors.primary),
+                            const SizedBox(width: 8),
+                            const Text('বেশি',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary)),
+                          ],
+                        ),
+                        const SizedBox(height: AppSizes.lg),
+
+                        // Total Summary Cards
+                        Row(
+                          children: [
+                            _summaryCard(AppStrings.totalIncome, totalIncome,
+                                AppColors.primary),
+                            const SizedBox(width: AppSizes.sm),
+                            _summaryCard(AppStrings.totalExpense, totalExpense,
+                                const Color(0xFFC62828)),
+                            const SizedBox(width: AppSizes.sm),
+                            _summaryCard(AppStrings.netProfitLabel, netProfit,
+                                AppColors.primaryDark),
+                          ],
+                        ),
+                        const SizedBox(height: AppSizes.lg),
+
+                        // Slot Utilization Card
                         Container(
+                          padding: const EdgeInsets.all(AppSizes.lg),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.18),
-                            borderRadius: BorderRadius.circular(14),
+                            color: AppColors.surface,
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.radiusLg),
+                            border: Border.all(color: AppColors.border),
                           ),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _tabButton(0, AppStrings.daily),
-                              _tabButton(1, AppStrings.weekly),
-                              _tabButton(2, AppStrings.monthly),
+                              const Text(
+                                AppStrings.slotUtilization,
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.ink),
+                              ),
+                              const SizedBox(height: AppSizes.md),
+                              _utilizationRow(AppStrings.morning, morningUtil,
+                                  '${(morningUtil * 100).round()}%'),
+                              const SizedBox(height: 10),
+                              _utilizationRow(AppStrings.midday, middayUtil,
+                                  '${(middayUtil * 100).round()}%'),
+                              const SizedBox(height: 10),
+                              _utilizationRow(AppStrings.night, nightUtil,
+                                  '${(nightUtil * 100).round()}%'),
                             ],
                           ),
                         ),
                       ],
                     ),
-                  ),
-          ),
-
-            // Scrollable Content
-            Expanded(
-              child: ListView(
-                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                padding: const EdgeInsets.fromLTRB(AppSizes.lg, AppSizes.lg, AppSizes.lg, 96),
-                children: [
-                  // Month navigation
-                  const Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Icon(Icons.chevron_left_rounded),
-                      Text(
-                        'নভেম্বর ২০২৬',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink),
-                      ),
-                      Icon(Icons.chevron_right_rounded),
-                    ],
-                  ),
-                  const SizedBox(height: AppSizes.md),
-
-                  // Calendar Heatmap Grid (Page 6)
-                  _buildHeatmapGrid(),
-                  const SizedBox(height: AppSizes.sm),
-
-                  // Heatmap Legend (কম -> বেশি)
-                  Row(
-                    children: [
-                      const Text('কম', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                      const SizedBox(width: 8),
-                      _legendBox(const Color(0xFFE8F5E9)),
-                      const SizedBox(width: 4),
-                      _legendBox(const Color(0xFFA5D6A7)),
-                      const SizedBox(width: 4),
-                      _legendBox(const Color(0xFF66BB6A)),
-                      const SizedBox(width: 4),
-                      _legendBox(const Color(0xFF2E7D32)),
-                      const SizedBox(width: 8),
-                      const Text('বেশি', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                    ],
-                  ),
-                  const SizedBox(height: AppSizes.lg),
-
-                  // Total Summary Cards (Page 6)
-                  Row(
-                    children: [
-                      _summaryCard(AppStrings.totalIncome, 192400, AppColors.primary),
-                      const SizedBox(width: AppSizes.sm),
-                      _summaryCard(AppStrings.totalExpense, 28600, const Color(0xFFC62828)),
-                      const SizedBox(width: AppSizes.sm),
-                      _summaryCard(AppStrings.netProfitLabel, 163800, AppColors.primaryDark),
-                    ],
-                  ),
-                  const SizedBox(height: AppSizes.lg),
-
-                  // Slot Utilization Card (Page 6)
-                  Container(
-                    padding: const EdgeInsets.all(AppSizes.lg),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          AppStrings.slotUtilization,
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink),
-                        ),
-                        const SizedBox(height: AppSizes.md),
-                        _utilizationRow(AppStrings.morning, 0.58, '58%'),
-                        const SizedBox(height: 10),
-                        _utilizationRow(AppStrings.midday, 0.44, '44%'),
-                        const SizedBox(height: 10),
-                        _utilizationRow(AppStrings.night, 0.91, '91%'),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
             ),
           ],
         ),
@@ -218,15 +362,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  Widget _buildHeatmapGrid() {
+  String _formatCompactAmount(double amount) {
+    if (amount <= 0) return '0';
+    if (amount >= 1000) {
+      final k = amount / 1000;
+      return '${k.toStringAsFixed(k.truncateToDouble() == k ? 0 : 1)}k';
+    }
+    return amount.toStringAsFixed(0);
+  }
+
+  Widget _buildHeatmapGrid(
+      int daysInMonth, Map<int, double> dailyIncome, DateTime now) {
     const days = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহ', 'শুক্র', 'শনি'];
-    final amounts = [
-      '2.5k', '5.2k', '7.0k', '5.5k', '3.0k', '9.5k', '10.5k',
-      '4.8k', '5.2k', '6.0k', '7.2k', '5.5k', '8.8k', '10.0k',
-      '3.0k', '4.5k', '6.8k', '5.2k', '7.5k', '9.0k', '10.5k',
-      '4.7k', '5.0k', '6.5k', '7.8k', '6.0k', '9.8k', '10.2k',
-      '5.0k', '6.2k',
-    ];
 
     return Column(
       children: [
@@ -236,7 +383,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
               child: Center(
                 child: Text(
                   d,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary),
                 ),
               ),
             );
@@ -252,26 +402,34 @@ class _ReportsScreenState extends State<ReportsScreen> {
             mainAxisSpacing: 4,
             childAspectRatio: 0.82,
           ),
-          itemCount: 30,
+          itemCount: daysInMonth,
           itemBuilder: (context, i) {
-            final val = amounts[i];
-            final numVal = double.tryParse(val.replaceAll('k', '')) ?? 0;
-            Color bgColor = const Color(0xFFE8F5E9);
-            if (numVal > 9) {
-              bgColor = const Color(0xFF1B5E20);
-            } else if (numVal > 6) {
-              bgColor = const Color(0xFF43A047);
-            } else if (numVal > 4) {
-              bgColor = const Color(0xFF81C784);
+            final dayNum = i + 1;
+            final amount = dailyIncome[dayNum] ?? 0;
+            final valLabel = _formatCompactAmount(amount);
+            final numValK = amount / 1000;
+
+            Color bgColor = const Color(0xFFFDF0F3);
+            if (numValK > 9) {
+              bgColor = AppColors.primary;
+            } else if (numValK > 6) {
+              bgColor = AppColors.primaryLight;
+            } else if (numValK > 4) {
+              bgColor = AppColors.primaryAccent;
+            } else if (amount > 0) {
+              bgColor = const Color(0xFFFAD1DC);
             }
-            final isLight = numVal > 6;
+            final isLight = numValK > 6;
+            final isToday = now.year == _focusedMonth.year &&
+                now.month == _focusedMonth.month &&
+                now.day == dayNum;
 
             return Container(
               decoration: BoxDecoration(
                 color: bgColor,
                 borderRadius: BorderRadius.circular(AppSizes.radiusSm),
-                border: i == 21
-                    ? Border.all(color: const Color(0xFFFFB300), width: 2)
+                border: isToday
+                    ? Border.all(color: AppColors.primaryBlue, width: 2)
                     : null,
               ),
               child: Center(
@@ -282,7 +440,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        '${i + 1}',
+                        '$dayNum',
                         style: TextStyle(
                           fontSize: 11,
                           height: 1.1,
@@ -291,11 +449,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         ),
                       ),
                       Text(
-                        val,
+                        valLabel,
                         style: TextStyle(
                           fontSize: 9,
                           height: 1.1,
-                          color: isLight ? Colors.white70 : AppColors.textSecondary,
+                          color: isLight
+                              ? Colors.white70
+                              : AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -315,17 +475,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
         padding: const EdgeInsets.all(AppSizes.md),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+          borderRadius: BorderRadius.circular(AppSizes.radiusMd),
           border: Border.all(color: AppColors.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+            Text(title,
+                style: const TextStyle(
+                    fontSize: 11, color: AppColors.textSecondary)),
             const SizedBox(height: 4),
-            Text(
-              CurrencyFormatter.format(amount),
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                CurrencyFormatter.format(amount),
+                style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w700, color: color),
+              ),
             ),
           ],
         ),
@@ -340,24 +507,41 @@ class _ReportsScreenState extends State<ReportsScreen> {
           width: 45,
           child: Text(
             period,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink),
+            style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.ink),
           ),
         ),
         Expanded(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppSizes.radiusFull),
-            child: LinearProgressIndicator(
-              value: progress,
-              backgroundColor: AppColors.background,
-              color: AppColors.primary,
-              minHeight: 8,
+            child: Container(
+              height: 8,
+              color: AppColors.background,
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: progress.clamp(0.0, 1.0),
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: AppColors.greenGradient,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
-        const SizedBox(width: AppSizes.md),
-        Text(
-          percentLabel,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 36,
+          child: Text(
+            percentLabel,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink),
+          ),
         ),
       ],
     );

@@ -39,7 +39,10 @@ class _DatePickerScreenState extends ConsumerState<DatePickerScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(AppStrings.selectDate),
-        backgroundColor: AppColors.primary,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppColors.headerGradient),
+        ),
         foregroundColor: Colors.white,
       ),
       body: SafeArea(

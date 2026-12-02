@@ -1,68 +1,8 @@
+import '../../../../core/services/firebase_service.dart';
 import '../models/customer_model.dart';
 
 class CustomerRepository {
-  final List<CustomerModel> _customers = [
-    const CustomerModel(
-      id: 'c1',
-      name: 'রাকিব হোসেন',
-      phone: '01711-XXXXXX',
-      totalBookings: 24,
-      totalPaid: 61500,
-      totalDiscount: 3450,
-      discountBookingsCount: 9,
-      due: 1300,
-      rank: 1,
-      isRegular: true,
-    ),
-    const CustomerModel(
-      id: 'c2',
-      name: 'সাব্বির আহমেদ',
-      phone: '01822-XXXXXX',
-      totalBookings: 19,
-      totalPaid: 47200,
-      totalDiscount: 1500,
-      discountBookingsCount: 4,
-      due: 1500,
-      rank: 2,
-      isRegular: true,
-    ),
-    const CustomerModel(
-      id: 'c3',
-      name: 'ইমরান খান',
-      phone: '01933-XXXXXX',
-      totalBookings: 15,
-      totalPaid: 36800,
-      totalDiscount: 2000,
-      discountBookingsCount: 5,
-      due: 0,
-      rank: 3,
-      isRegular: true,
-    ),
-    const CustomerModel(
-      id: 'c4',
-      name: 'তানভীর রহমান',
-      phone: '01644-XXXXXX',
-      totalBookings: 9,
-      totalPaid: 22100,
-      totalDiscount: 500,
-      discountBookingsCount: 2,
-      due: 1300,
-      rank: 4,
-      isRegular: false,
-    ),
-    const CustomerModel(
-      id: 'c5',
-      name: 'শাকিল মিয়া',
-      phone: '01555-XXXXXX',
-      totalBookings: 2,
-      totalPaid: 5500,
-      totalDiscount: 0,
-      discountBookingsCount: 0,
-      due: 1500,
-      rank: 5,
-      isRegular: false,
-    ),
-  ];
+  final List<CustomerModel> _customers = [];
 
   List<CustomerModel> getCustomers() => List.unmodifiable(_customers);
 
@@ -72,5 +12,35 @@ class CustomerRepository {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<void> saveCustomer(CustomerModel customer) async {
+    final idx = _customers.indexWhere((c) => c.id == customer.id);
+    if (idx >= 0) {
+      _customers[idx] = customer;
+    } else {
+      _customers.add(customer);
+    }
+    if (FirebaseService.isConfigured) {
+      await FirebaseService.firestore
+          .collection(FirebaseService.customersCollection)
+          .doc(customer.id)
+          .set(customer.toMap());
+    }
+  }
+
+  Stream<List<CustomerModel>> watchCustomers() {
+    if (!FirebaseService.isConfigured) {
+      return Stream.value(List.unmodifiable(_customers));
+    }
+    return FirebaseService.firestore
+        .collection(FirebaseService.customersCollection)
+        .snapshots()
+        .map((snap) {
+      _customers
+        ..clear()
+        ..addAll(snap.docs.map((d) => CustomerModel.fromMap(d.data(), d.id)));
+      return List.unmodifiable(_customers);
+    });
   }
 }

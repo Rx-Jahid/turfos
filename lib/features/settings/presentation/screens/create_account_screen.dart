@@ -56,7 +56,10 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('নতুন অ্যাকাউন্ট'),
-        backgroundColor: AppColors.primary,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppColors.headerGradient),
+        ),
         foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
@@ -218,7 +221,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
             const SizedBox(height: AppSizes.xl),
 
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 final newMember = UserModel(
                   id: Helpers.generateId(),
                   name: _nameController.text.trim().isEmpty ? 'নতুন সদস্য' : _nameController.text.trim(),
@@ -230,7 +233,11 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                   canViewReports: _canViewReports,
                   canGiveDiscount: _canGiveDiscount,
                 );
-                ref.read(authRepositoryProvider).addTeamMember(newMember);
+                await ref.read(teamMembersProvider.notifier).addMember(
+                      newMember,
+                      password: _passwordController.text,
+                    );
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('${newMember.name} অ্যাকাউন্ট তৈরি হয়েছে!')),
                 );

@@ -36,7 +36,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(AppStrings.registerTitle),
-        backgroundColor: AppColors.primary,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppColors.headerGradient),
+        ),
         foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(

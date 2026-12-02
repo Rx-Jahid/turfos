@@ -20,7 +20,10 @@ class RewardsScreen extends ConsumerWidget {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(AppStrings.rewards),
-        backgroundColor: AppColors.primary,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppColors.headerGradient),
+        ),
         foregroundColor: Colors.white,
       ),
       body: ListView(
@@ -147,72 +150,18 @@ class RewardsScreen extends ConsumerWidget {
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink),
           ),
           const SizedBox(height: AppSizes.sm),
-
           Container(
+            width: double.infinity,
             padding: const EdgeInsets.all(AppSizes.md),
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(AppSizes.radiusLg),
               border: Border.all(color: AppColors.border),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('সাইকেল #২ · রাকিব হোসেন', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                    SizedBox(height: 2),
-                    Text('ফ্রি স্লট · 12 Jan 2026', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.winnerBg,
-                    borderRadius: BorderRadius.circular(AppSizes.radiusFull),
-                    border: Border.all(color: AppColors.winnerBorder),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.emoji_events_rounded, size: 14, color: AppColors.winnerFg),
-                      SizedBox(width: 4),
-                      Text('বিজয়ী', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.winnerFg)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          Container(
-            padding: const EdgeInsets.all(AppSizes.md),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('সাইকেল #১', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                    SizedBox(height: 2),
-                    Text('রিওয়ার্ড ছাড়াই বন্ধ', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.circular(AppSizes.radiusFull),
-                  ),
-                  child: const Text('বন্ধ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
-                ),
-              ],
+            child: const Text(
+              'আগের কোনো সাইকেলের তথ্য নেই',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
           ),
         ],

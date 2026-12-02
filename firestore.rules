@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && getUserRole() == 'admin';
+    }
+
+    function isManagerOrAdmin() {
+      return isSignedIn() && (getUserRole() == 'admin' || getUserRole() == 'manager');
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() || request.auth.uid == userId;
+    }
+
+    match /bookings/{bookingId} {
+      allow read, create, update: if isSignedIn();
+      allow delete: if isManagerOrAdmin();
+    }
+
+    match /accounts_entries/{entryId} {
+      allow read, create: if isSignedIn();
+      allow update, delete: if isManagerOrAdmin();
+    }
+
+    match /customers/{customerId} {
+      allow read, create, update: if isSignedIn();
+      allow delete: if isAdmin();
+    }
+
+    match /rewards/{rewardId} {
+      allow read: if isSignedIn();
+      allow write: if isManagerOrAdmin();
+    }
+
+    match /turf_config/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /fcm_tokens/{tokenId} {
+      allow read, write: if isSignedIn();
+    }
+  }
+}

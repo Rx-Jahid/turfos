@@ -13,6 +13,7 @@ class AppTheme {
         scaffoldBackgroundColor: AppColors.background,
         colorScheme: const ColorScheme.light(
           primary: AppColors.primary,
+          secondary: AppColors.primaryAccent,
           onPrimary: AppColors.textOnPrimary,
           surface: AppColors.surface,
           onSurface: AppColors.ink,
@@ -28,7 +29,7 @@ class AppTheme {
             statusBarColor: Colors.transparent,
             statusBarIconBrightness: Brightness.light,
             statusBarBrightness: Brightness.dark,
-            systemNavigationBarColor: Colors.white,
+            systemNavigationBarColor: AppColors.background,
             systemNavigationBarIconBrightness: Brightness.dark,
           ),
           titleTextStyle: TextStyle(
@@ -45,6 +46,16 @@ class AppTheme {
             side: const BorderSide(color: AppColors.border, width: 1),
           ),
           margin: EdgeInsets.zero,
+        ),
+        dialogTheme: DialogThemeData(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSizes.radiusXl),
+          ),
+        ),
+        bottomSheetTheme: const BottomSheetThemeData(
+          backgroundColor: AppColors.surface,
+          modalBackgroundColor: AppColors.surface,
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
@@ -78,6 +89,7 @@ class AppTheme {
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: AppColors.surface,
+          hintStyle: const TextStyle(color: AppColors.textTertiary),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSizes.lg,
             vertical: AppSizes.md,
@@ -99,8 +111,7 @@ class AppTheme {
           backgroundColor: AppColors.surface,
           selectedItemColor: AppColors.primary,
           unselectedItemColor: AppColors.textTertiary,
-          type: BottomNavigationBarType.fixed,
-          elevation: 0,
         ),
+        dividerColor: AppColors.divider,
       );
 }

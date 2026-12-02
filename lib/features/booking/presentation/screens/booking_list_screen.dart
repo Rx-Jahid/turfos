@@ -10,12 +10,16 @@ import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../shared/widgets/liquid_glass_container.dart';
+import '../../../../shared/widgets/loading_widget.dart';
+import '../../../../shared/widgets/notification_bell_button.dart';
 import '../../../../shared/widgets/status_badge.dart';
 import '../../../../shared/widgets/turf_header_background.dart';
 import '../../data/models/booking_model.dart';
 import '../providers/booking_provider.dart';
 import '../widgets/day_strip.dart';
 import '../widgets/slot_card.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../notifications/presentation/widgets/pending_tasks_dialog.dart';
 
 class BookingListScreen extends ConsumerStatefulWidget {
@@ -39,8 +43,12 @@ class _BookingListScreenState extends ConsumerState<BookingListScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Show pending tasks popup once on launch
-      PendingTasksDialog.show(context);
+      final hasPending = ref
+          .read(notificationsProvider)
+          .any((n) => !n.isSeen && !n.isActionTaken);
+      if (hasPending) {
+        PendingTasksDialog.show(context);
+      }
     });
   }
 
@@ -99,6 +107,17 @@ class _BookingListScreenState extends ConsumerState<BookingListScreen> {
                   style: const TextStyle(
                       fontSize: 13, color: AppColors.textSecondary),
                 ),
+                if (booking.bookedByName.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'বুক করেছেন: ${booking.bookedByName}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSizes.xl),
                 ElevatedButton.icon(
                   onPressed: () {
@@ -145,6 +164,7 @@ class _BookingListScreenState extends ConsumerState<BookingListScreen> {
   Widget build(BuildContext context) {
     final selectedDate = ref.watch(selectedDateProvider);
     final bookings = ref.watch(bookingsProvider);
+    final isLoading = ref.watch(bookingsLoadingProvider);
     final slots = ref.watch(slotsListProvider);
 
     final totalSlots = slots.length;
@@ -165,8 +185,8 @@ class _BookingListScreenState extends ConsumerState<BookingListScreen> {
         label: 'সব',
         count: totalSlots,
         icon: Icons.apps_rounded,
-        color: AppColors.primaryDark,
-        bgColor: AppColors.paidBg,
+        color: AppColors.ink, // Crisp Slate 900 (#0F172A)
+        bgColor: const Color(0xFFE2E8F0), // Clean Slate 200 neutral
       ),
       (
         status: BookingStatus.free,
@@ -270,49 +290,24 @@ class _BookingListScreenState extends ConsumerState<BookingListScreen> {
                               ),
                             ),
                             // Notification bell with badge '6'
-                            GestureDetector(
-                              onTap: () =>
-                                  context.pushNamed(RouteNames.notifications),
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.18),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                        Icons.notifications_outlined,
-                                        color: Colors.white,
-                                        size: 24),
-                                  ),
-                                  Positioned(
-                                    right: -2,
-                                    top: -2,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFE53935),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Text(
-                                        '6',
-                                        style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w700),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            const NotificationBellButton(),
                             const SizedBox(width: AppSizes.sm),
                             // '+' button
                             GestureDetector(
-                              onTap: () =>
-                                  context.pushNamed(RouteNames.bookingForm),
+                              onTap: () {
+                                if (!ref
+                                    .read(currentUserProvider)
+                                    .hasBookingPermission) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                          'বুকিং যোগ বা পরিবর্তন করার অনুমতি নেই'),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                context.pushNamed(RouteNames.bookingForm);
+                              },
                               child: Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
@@ -505,8 +500,10 @@ class _BookingListScreenState extends ConsumerState<BookingListScreen> {
 
           // Slot groups list (Lazy ListView.builder for butter-smooth 60/120fps scrolling)
           Expanded(
-            child: hasAnyMatchingSlots
-                ? ListView.builder(
+            child: isLoading
+                ? const LoadingWidget()
+                : hasAnyMatchingSlots
+                    ? ListView.builder(
                     physics: const ClampingScrollPhysics(),
                     cacheExtent: 500,
                     padding: const EdgeInsets.only(bottom: 96),

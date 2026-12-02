@@ -7,6 +7,7 @@ import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/enums/user_role.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../../shared/widgets/loading_widget.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 class TeamManagementScreen extends ConsumerWidget {
@@ -15,15 +16,21 @@ class TeamManagementScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final team = ref.watch(teamMembersProvider);
+    final isLoading = ref.watch(teamLoadingProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(AppStrings.teamAndAccounts),
-        backgroundColor: AppColors.primary,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppColors.headerGradient),
+        ),
         foregroundColor: Colors.white,
       ),
-      body: ListView(
+      body: isLoading && team.isEmpty
+          ? const LoadingWidget()
+          : ListView(
         padding: const EdgeInsets.all(AppSizes.lg),
         children: [
           ...team.map((m) {

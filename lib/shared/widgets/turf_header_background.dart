@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_strings.dart';
 
 /// Clean, minimal, unified Emerald-Teal header background used across all 5 tabs.
 /// Features a refined 2-stop gradient and subtle hairline architectural arcs.
@@ -92,6 +91,7 @@ class TurfHeaderBrandTitle extends StatelessWidget {
               width: 20,
               height: 20,
               decoration: BoxDecoration(
+                color: AppColors.primaryDark,
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: Colors.white.withOpacity(0.5),
@@ -100,7 +100,7 @@ class TurfHeaderBrandTitle extends StatelessWidget {
               ),
               child: ClipOval(
                 child: Image.asset(
-                  'assets/images/logo.png',
+                  'assets/images/splash_logo.png',
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => const Icon(
                     Icons.sports_soccer_rounded,
@@ -111,19 +111,11 @@ class TurfHeaderBrandTitle extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            Flexible(
+            const Flexible(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(
-                  AppStrings.appName,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: Colors.white.withOpacity(0.9),
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.2,
-                  ),
-                ),
+                child: TurfBrandWordmark(fontSize: 13),
               ),
             ),
           ],
@@ -143,6 +135,95 @@ class TurfHeaderBrandTitle extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Athletic, bold-italic uppercase wordmark matching the turf logo typography.
+class TurfBrandWordmark extends StatelessWidget {
+  final double fontSize;
+  final bool stacked;
+
+  const TurfBrandWordmark({
+    super.key,
+    this.fontSize = 13,
+    this.stacked = false,
+  });
+
+  static const _limeAccent = Color(0xFFFDA4AF);
+  static const _textShadows = [
+    Shadow(
+      color: Color(0x55000000),
+      offset: Offset(0, 1.5),
+      blurRadius: 3,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final baseStyle = TextStyle(
+      fontSize: fontSize,
+      fontWeight: FontWeight.w900,
+      fontStyle: FontStyle.italic,
+      letterSpacing: 0.7,
+      height: 1.05,
+      color: Colors.white,
+      shadows: _textShadows,
+    );
+
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RichText(
+            text: TextSpan(
+              style: baseStyle,
+              children: const [
+                TextSpan(text: 'SABDI, '),
+                TextSpan(
+                  text: 'BHAI BHAI',
+                  style: TextStyle(color: _limeAccent),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '— TURF ZONE —',
+            style: TextStyle(
+              fontSize: fontSize * 0.54,
+              fontWeight: FontWeight.w800,
+              fontStyle: FontStyle.italic,
+              letterSpacing: 3.0,
+              color: Colors.white.withOpacity(0.95),
+              shadows: _textShadows,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return RichText(
+      text: TextSpan(
+        style: baseStyle,
+        children: [
+          const TextSpan(text: 'SABDI, '),
+          const TextSpan(
+            text: 'BHAI BHAI ',
+            style: TextStyle(color: _limeAccent),
+          ),
+          TextSpan(
+            text: 'TURF ZONE',
+            style: TextStyle(
+              fontSize: fontSize * 0.88,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.1,
+              color: Colors.white.withOpacity(0.95),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

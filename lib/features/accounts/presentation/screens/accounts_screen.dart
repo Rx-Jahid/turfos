@@ -9,6 +9,8 @@ import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../shared/widgets/liquid_glass_container.dart';
+import '../../../../shared/widgets/loading_widget.dart';
+import '../../../../shared/widgets/notification_bell_button.dart';
 import '../../../../shared/widgets/turf_header_background.dart';
 import '../../../booking/presentation/providers/booking_provider.dart';
 import '../../../booking/presentation/widgets/day_strip.dart';
@@ -22,6 +24,7 @@ class AccountsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedDate = ref.watch(selectedDateProvider);
     final entries = ref.watch(accountsEntriesProvider);
+    final isLoading = ref.watch(accountsLoadingProvider);
 
     final incomeEntries = entries.where((e) => e.isIncome).toList();
     final expenseEntries = entries.where((e) => !e.isIncome).toList();
@@ -79,37 +82,7 @@ class AccountsScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(width: AppSizes.sm),
                                 // Notifications bell
-                                GestureDetector(
-                                  onTap: () => context.pushNamed(RouteNames.notifications),
-                                  child: Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(8),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withOpacity(0.15),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(Icons.notifications_outlined, color: Colors.white, size: 24),
-                                      ),
-                                      Positioned(
-                                        right: -2,
-                                        top: -2,
-                                        child: Container(
-                                          padding: const EdgeInsets.all(4),
-                                          decoration: const BoxDecoration(
-                                            color: Color(0xFFE53935),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: const Text(
-                                            '6',
-                                            style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                const NotificationBellButton(backgroundOpacity: 0.15),
                               ],
                             ),
                           ],
@@ -211,7 +184,9 @@ class AccountsScreen extends ConsumerWidget {
 
             // Main Lists
             Expanded(
-              child: ListView(
+              child: isLoading
+                  ? const LoadingWidget()
+                  : ListView(
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 padding: const EdgeInsets.fromLTRB(AppSizes.lg, AppSizes.lg, AppSizes.lg, 96),
                 children: [
@@ -307,7 +282,7 @@ class AccountsScreen extends ConsumerWidget {
                       padding: const EdgeInsets.all(AppSizes.md),
                       margin: const EdgeInsets.only(bottom: 8),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surface,
                         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
                         border: Border.all(color: AppColors.border),
                       ),
@@ -365,7 +340,7 @@ class AccountsScreen extends ConsumerWidget {
                       padding: const EdgeInsets.all(AppSizes.md),
                       margin: const EdgeInsets.only(bottom: 8),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surface,
                         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
                         border: Border.all(color: AppColors.border),
                       ),
@@ -443,7 +418,7 @@ class AccountsScreen extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.lg, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isIncome ? AppColors.paidBorder.withOpacity(0.8) : const Color(0xFFFECACA),

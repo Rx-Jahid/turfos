@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -17,6 +18,8 @@ import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/settings/presentation/screens/team_management_screen.dart';
 import '../../features/settings/presentation/screens/create_account_screen.dart';
 import '../../features/settings/presentation/screens/slot_price_settings_screen.dart';
+import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../services/firebase_service.dart';
 import '../services/storage_service.dart';
 import 'app_shell.dart';
 import 'route_names.dart';
@@ -24,19 +27,57 @@ import 'route_names.dart';
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: StorageService.isLoggedIn ? '/bookings' : '/login',
+    redirect: (context, state) {
+      final path = state.matchedLocation;
+      final isAuthRoute = path == '/login' || path == '/register';
+
+      if (FirebaseService.isConfigured) {
+        final loggedIn = StorageService.isLoggedIn;
+        if (!loggedIn && !isAuthRoute) {
+          return '/login';
+        }
+        if (loggedIn && isAuthRoute) {
+          return '/bookings';
+        }
+      }
+
+      if (!isAuthRoute) {
+        final user = ref.read(currentUserProvider);
+        if (path == '/settings/slot-prices' && !user.isAdmin) {
+          return '/settings';
+        }
+        if ((path == '/settings/team' || path == '/settings/create-account') &&
+            !user.isManagerOrAdmin) {
+          return '/settings';
+        }
+        if (path == '/give-reward' && !user.hasDiscountPermission) {
+          return '/rewards';
+        }
+      }
+      return null;
+    },
     routes: [
       GoRoute(
         path: '/login',
         name: RouteNames.login,
-        builder: (context, state) => const LoginScreen(),
+        pageBuilder: (context, state) =>
+            _buildTransitionPage(state, const LoginScreen()),
       ),
       GoRoute(
         path: '/register',
         name: RouteNames.register,
-        builder: (context, state) => const RegisterScreen(),
+        pageBuilder: (context, state) =>
+            _buildTransitionPage(state, const RegisterScreen()),
       ),
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) => AppShell(navigationShell: navigationShell),
+      StatefulShellRoute(
+        builder: (context, state, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
+        navigatorContainerBuilder: (context, navigationShell, children) {
+          return _AnimatedBranchContainer(
+            currentIndex: navigationShell.currentIndex,
+            children: children,
+          );
+        },
         branches: [
           StatefulShellBranch(
             routes: [
@@ -88,63 +129,163 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/booking-form',
         name: RouteNames.bookingForm,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final extra = state.extra as Map<String, dynamic>?;
-          return BookingFormScreen(
-            slotIndex: extra?['slotIndex'] as int?,
-            bookingId: extra?['bookingId'] as String?,
+          return _buildTransitionPage(
+            state,
+            BookingFormScreen(
+              slotIndex: extra?['slotIndex'] as int?,
+              bookingId: extra?['bookingId'] as String?,
+            ),
           );
         },
       ),
       GoRoute(
         path: '/date-picker',
         name: RouteNames.datePicker,
-        builder: (context, state) => const DatePickerScreen(),
+        pageBuilder: (context, state) =>
+            _buildTransitionPage(state, const DatePickerScreen()),
       ),
       GoRoute(
         path: '/customers/:id',
         name: RouteNames.customerProfile,
-        builder: (context, state) => CustomerProfileScreen(
-          customerId: state.pathParameters['id']!,
+        pageBuilder: (context, state) => _buildTransitionPage(
+          state,
+          CustomerProfileScreen(
+            customerId: state.pathParameters['id']!,
+          ),
         ),
       ),
       GoRoute(
         path: '/rewards',
         name: RouteNames.rewards,
-        builder: (context, state) => const RewardsScreen(),
+        pageBuilder: (context, state) =>
+            _buildTransitionPage(state, const RewardsScreen()),
       ),
       GoRoute(
         path: '/give-reward',
         name: RouteNames.giveReward,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final extra = state.extra as Map<String, dynamic>?;
-          return GiveRewardScreen(
-            customerName: extra?['customerName'] as String? ?? 'রাকিব হোসেন',
-            rank: extra?['rank'] as int? ?? 1,
-            bookings: extra?['bookings'] as int? ?? 24,
+          return _buildTransitionPage(
+            state,
+            GiveRewardScreen(
+              customerName: extra?['customerName'] as String? ?? '',
+              rank: extra?['rank'] as int? ?? 1,
+              bookings: extra?['bookings'] as int? ?? 0,
+            ),
           );
         },
       ),
       GoRoute(
         path: '/notifications',
         name: RouteNames.notifications,
-        builder: (context, state) => const NotificationsScreen(),
+        pageBuilder: (context, state) =>
+            _buildTransitionPage(state, const NotificationsScreen()),
       ),
       GoRoute(
         path: '/team-management',
         name: RouteNames.teamManagement,
-        builder: (context, state) => const TeamManagementScreen(),
+        pageBuilder: (context, state) =>
+            _buildTransitionPage(state, const TeamManagementScreen()),
       ),
       GoRoute(
         path: '/create-account',
         name: RouteNames.createAccount,
-        builder: (context, state) => const CreateAccountScreen(),
+        pageBuilder: (context, state) =>
+            _buildTransitionPage(state, const CreateAccountScreen()),
       ),
       GoRoute(
         path: '/slot-price-settings',
         name: RouteNames.slotPriceSettings,
-        builder: (context, state) => const SlotPriceSettingsScreen(),
+        pageBuilder: (context, state) =>
+            _buildTransitionPage(state, const SlotPriceSettingsScreen()),
       ),
     ],
   );
 });
+
+CustomTransitionPage<void> _buildTransitionPage(
+  GoRouterState state,
+  Widget child,
+) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 300),
+    reverseTransitionDuration: const Duration(milliseconds: 260),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeInOutCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.08, 0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+class _AnimatedBranchContainer extends StatefulWidget {
+  final int currentIndex;
+  final List<Widget> children;
+
+  const _AnimatedBranchContainer({
+    required this.currentIndex,
+    required this.children,
+  });
+
+  @override
+  State<_AnimatedBranchContainer> createState() =>
+      _AnimatedBranchContainerState();
+}
+
+class _AnimatedBranchContainerState extends State<_AnimatedBranchContainer> {
+  int _previousIndex = 0;
+  double _direction = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _previousIndex = widget.currentIndex;
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedBranchContainer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.currentIndex != oldWidget.currentIndex) {
+      _direction = widget.currentIndex > _previousIndex ? 1.0 : -1.0;
+      _previousIndex = oldWidget.currentIndex;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      key: ValueKey<int>(widget.currentIndex),
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOutCubic,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset((1 - value) * 32 * _direction, 0),
+            child: child,
+          ),
+        );
+      },
+      child: IndexedStack(
+        index: widget.currentIndex,
+        children: widget.children,
+      ),
+    );
+  }
+}

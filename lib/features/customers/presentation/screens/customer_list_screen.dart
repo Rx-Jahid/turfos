@@ -8,6 +8,8 @@ import '../../../../core/constants/app_strings.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/liquid_glass_container.dart';
+import '../../../../shared/widgets/loading_widget.dart';
+import '../../../../shared/widgets/notification_bell_button.dart';
 import '../../../../shared/widgets/turf_header_background.dart';
 import '../providers/customer_provider.dart';
 
@@ -31,6 +33,7 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
   @override
   Widget build(BuildContext context) {
     final customers = ref.watch(customersListProvider);
+    final isLoading = ref.watch(customersLoadingProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -43,46 +46,16 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
               padding: const EdgeInsets.all(AppSizes.lg),
               child: Column(
                 children: [
-                  Row(
+                  const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: TurfHeaderBrandTitle(
                           pageTitle: AppStrings.customerTitle,
                         ),
                       ),
-                      const SizedBox(width: AppSizes.sm),
-                      GestureDetector(
-                        onTap: () => context.pushNamed(RouteNames.notifications),
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.15),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.notifications_outlined, color: Colors.white, size: 24),
-                            ),
-                            Positioned(
-                              right: -2,
-                              top: -2,
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFE53935),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Text(
-                                  '6',
-                                  style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      SizedBox(width: AppSizes.sm),
+                      NotificationBellButton(backgroundOpacity: 0.15),
                     ],
                   ),
                   const SizedBox(height: AppSizes.md),
@@ -90,18 +63,23 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                   // Search Bar
                   Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppSizes.radiusFull),
+                      border: Border.all(color: AppColors.border),
                     ),
-                    child: TextField(
-                      controller: _searchController,
-                      decoration: const InputDecoration(
-                        hintText: AppStrings.searchCustomer,
-                        prefixIcon: Icon(Icons.search_rounded, color: AppColors.textTertiary),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(vertical: 12),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppSizes.radiusFull),
+                      child: TextField(
+                        controller: _searchController,
+                        decoration: const InputDecoration(
+                          filled: false,
+                          hintText: AppStrings.searchCustomer,
+                          prefixIcon: Icon(Icons.search_rounded, color: AppColors.textTertiary),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        ),
                       ),
                     ),
                   ),
@@ -117,13 +95,13 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                 margin: const EdgeInsets.fromLTRB(AppSizes.lg, AppSizes.md, AppSizes.lg, AppSizes.xs),
                 padding: const EdgeInsets.all(AppSizes.md),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF7E6),
+                  color: AppColors.winnerBg,
                   borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-                  border: Border.all(color: const Color(0xFFFFE0B2)),
+                  border: Border.all(color: AppColors.winnerBorder),
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.emoji_events_outlined, color: Color(0xFFB78103), size: 26),
+                    Icon(Icons.emoji_events_outlined, color: AppColors.winnerFg, size: 26),
                     SizedBox(width: AppSizes.md),
                     Expanded(
                       child: Column(
@@ -131,11 +109,11 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                         children: [
                           Text(
                             AppStrings.rewardBanner,
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF8A5300)),
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.winnerFg),
                           ),
                           Text(
                             '(২০২৬)',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF8A5300)),
+                            style: TextStyle(fontSize: 12, color: AppColors.winnerFg),
                           ),
                         ],
                       ),
@@ -164,7 +142,16 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
 
             // Customer List Cards
             Expanded(
-              child: ListView.builder(
+              child: isLoading
+                  ? const LoadingWidget()
+                  : customers.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'কোনো গ্রাহক পাওয়া যায়নি',
+                            style: TextStyle(color: AppColors.textSecondary),
+                          ),
+                        )
+                      : ListView.builder(
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 padding: const EdgeInsets.fromLTRB(AppSizes.lg, AppSizes.xs, AppSizes.lg, 96),
                 itemCount: customers.length,
@@ -242,9 +229,10 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.primary : AppColors.surface,
+            color: isSelected ? null : AppColors.surface,
+            gradient: isSelected ? AppColors.greenGradient : null,
             borderRadius: BorderRadius.circular(AppSizes.radiusFull),
-            border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
+            border: Border.all(color: isSelected ? Colors.transparent : AppColors.border),
           ),
           child: Text(
             label,

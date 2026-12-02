@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'firebase_service.dart';
+
 class StorageService {
   StorageService._();
 
@@ -9,9 +11,34 @@ class StorageService {
     _prefs = await SharedPreferences.getInstance();
   }
 
-  static bool get isLoggedIn => _prefs?.getBool('is_logged_in') ?? true; // default logged in for prototype demo
-  static Future<void> setLoggedIn(bool val) async => _prefs?.setBool('is_logged_in', val);
+  static bool get isLoggedIn {
+    final stored = _prefs?.getBool('is_logged_in') ?? false;
+    if (FirebaseService.isConfigured) {
+      return stored && FirebaseService.auth.currentUser != null;
+    }
+    return stored;
+  }
 
-  static String get userName => _prefs?.getString('user_name') ?? 'আব্দুল আজিজ';
-  static String get userRole => _prefs?.getString('user_role') ?? 'admin';
+  static Future<void> setLoggedIn(bool val) async =>
+      _prefs?.setBool('is_logged_in', val);
+
+  static String get userName =>
+      _prefs?.getString('user_name') ?? 'ব্যবহারকারী';
+
+  static String get userRole =>
+      _prefs?.getString('user_role') ?? 'supervisor';
+
+  static Future<void> setUserProfile({
+    required String name,
+    required String role,
+  }) async {
+    await _prefs?.setString('user_name', name);
+    await _prefs?.setString('user_role', role);
+  }
+
+  static Future<void> clearSession() async {
+    await _prefs?.remove('is_logged_in');
+    await _prefs?.remove('user_name');
+    await _prefs?.remove('user_role');
+  }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
@@ -15,19 +14,22 @@ class AddEntryBottomSheet extends ConsumerStatefulWidget {
 
   const AddEntryBottomSheet({super.key, required this.isIncomeInitial});
 
-  static Future<void> show(BuildContext context, {required bool isIncomeInitial}) {
+  static Future<void> show(BuildContext context,
+      {required bool isIncomeInitial}) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSizes.radiusXl)),
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(AppSizes.radiusXl)),
       ),
       builder: (ctx) => AddEntryBottomSheet(isIncomeInitial: isIncomeInitial),
     );
   }
 
   @override
-  ConsumerState<AddEntryBottomSheet> createState() => _AddEntryBottomSheetState();
+  ConsumerState<AddEntryBottomSheet> createState() =>
+      _AddEntryBottomSheetState();
 }
 
 class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
@@ -45,7 +47,9 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
   }
 
   void _setInitialChip() {
-    final options = ref.read(accountsRepositoryProvider).getQuickOptions(isIncome: _isIncome);
+    final options = ref
+        .read(accountsRepositoryProvider)
+        .getQuickOptions(isIncome: _isIncome);
     if (options.isNotEmpty) {
       final first = options.first;
       _selectedChipName = first.name;
@@ -63,7 +67,9 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final quickOptions = ref.watch(accountsRepositoryProvider).getQuickOptions(isIncome: _isIncome);
+    final quickOptions = ref
+        .watch(accountsRepositoryProvider)
+        .getQuickOptions(isIncome: _isIncome);
     final themeColor = _isIncome ? AppColors.primary : const Color(0xFFC62828);
 
     return Padding(
@@ -108,8 +114,11 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           decoration: BoxDecoration(
-                            color: !_isIncome ? const Color(0xFFC62828) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                            color: !_isIncome
+                                ? const Color(0xFFC62828)
+                                : Colors.transparent,
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.radiusMd),
                           ),
                           child: Text(
                             AppStrings.expense,
@@ -134,8 +143,11 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           decoration: BoxDecoration(
-                            color: _isIncome ? AppColors.primary : Colors.transparent,
-                            borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                            color: _isIncome
+                                ? AppColors.primary
+                                : Colors.transparent,
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.radiusMd),
                           ),
                           child: Text(
                             AppStrings.otherIncome,
@@ -170,13 +182,17 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                       setState(() {
                         _selectedChipName = opt.name;
                         _descController.text = opt.name;
-                        _amountController.text = opt.defaultAmount.toInt().toString();
+                        _amountController.text =
+                            opt.defaultAmount.toInt().toString();
                       });
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: isSelected ? themeColor.withOpacity(0.12) : AppColors.surface,
+                        color: isSelected
+                            ? themeColor.withOpacity(0.12)
+                            : AppColors.surface,
                         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
                         border: Border.all(
                           color: isSelected ? themeColor : AppColors.border,
@@ -189,7 +205,9 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                             opt.name,
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                               color: isSelected ? themeColor : AppColors.ink,
                             ),
                           ),
@@ -197,7 +215,9 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                             CurrencyFormatter.format(opt.defaultAmount),
                             style: TextStyle(
                               fontSize: 11,
-                              color: isSelected ? themeColor : AppColors.textSecondary,
+                              color: isSelected
+                                  ? themeColor
+                                  : AppColors.textSecondary,
                             ),
                           ),
                         ],
@@ -209,11 +229,14 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
               const SizedBox(height: AppSizes.md),
 
               // Description
-              const Text('বিবরণ', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+              const Text('বিবরণ',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
               const SizedBox(height: 6),
               TextField(
                 controller: _descController,
-                decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
+                decoration: const InputDecoration(
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
               ),
               const SizedBox(height: AppSizes.md),
 
@@ -224,12 +247,16 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('পরিমাণ (৳)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                        const Text('পরিমাণ (৳)',
+                            style: TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w500)),
                         const SizedBox(height: 6),
                         TextField(
                           controller: _amountController,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
+                          decoration: const InputDecoration(
+                              contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10)),
                         ),
                       ],
                     ),
@@ -239,16 +266,22 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('তারিখ', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                        const Text('তারিখ',
+                            style: TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w500)),
                         const SizedBox(height: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
                           decoration: BoxDecoration(
                             color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.radiusMd),
                             border: Border.all(color: AppColors.border),
                           ),
-                          child: const Text('আজ, 22 Nov', style: TextStyle(fontSize: 14, color: AppColors.ink)),
+                          child: const Text('আজ, 22 Nov',
+                              style: TextStyle(
+                                  fontSize: 14, color: AppColors.ink)),
                         ),
                       ],
                     ),
@@ -263,7 +296,8 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                 children: [
                   const Text(
                     AppStrings.saveToQuick,
-                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    style:
+                        TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
                   Switch(
                     value: _saveToQuick,
@@ -281,7 +315,9 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                   final amount = double.tryParse(_amountController.text) ?? 0;
                   final newEntry = ExpenseModel(
                     id: Helpers.generateId(),
-                    description: _descController.text.trim().isEmpty ? (_isIncome ? 'আয়' : 'খরচ') : _descController.text.trim(),
+                    description: _descController.text.trim().isEmpty
+                        ? (_isIncome ? 'আয়' : 'খরচ')
+                        : _descController.text.trim(),
                     amount: amount,
                     date: DateTime.now(),
                     isIncome: _isIncome,
@@ -289,13 +325,13 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                   ref.read(accountsEntriesProvider.notifier).addEntry(newEntry);
                   if (_saveToQuick && _descController.text.isNotEmpty) {
                     ref.read(accountsRepositoryProvider).addQuickOption(
-                      QuickOptionModel(
-                        id: Helpers.generateId(),
-                        name: _descController.text.trim(),
-                        defaultAmount: amount,
-                        isIncome: _isIncome,
-                      ),
-                    );
+                          QuickOptionModel(
+                            id: Helpers.generateId(),
+                            name: _descController.text.trim(),
+                            defaultAmount: amount,
+                            isIncome: _isIncome,
+                          ),
+                        );
                   }
                   Navigator.pop(context);
                 },

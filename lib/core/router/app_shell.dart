@@ -58,7 +58,7 @@ class AppShell extends StatelessWidget {
             ),
           ],
           color: AppColors.primaryDark,
-          buttonBackgroundColor: AppColors.primary,
+          buttonBackgroundColor: AppColors.primaryLight,
           backgroundColor: Colors.transparent,
           animationCurve: Curves.easeInOutCubic,
           animationDuration: const Duration(milliseconds: 300),

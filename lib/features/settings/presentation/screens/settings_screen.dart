@@ -7,7 +7,9 @@ import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/enums/user_role.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../../core/services/backup_service.dart';
 import '../../../../shared/widgets/liquid_glass_container.dart';
+import '../../../../shared/widgets/loading_widget.dart';
 import '../../../../shared/widgets/turf_header_background.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
@@ -16,7 +18,18 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final currentUser = ref.watch(currentUserProvider);
     final teamMembers = ref.watch(teamMembersProvider);
+    final isLoadingTeam = ref.watch(teamLoadingProvider);
+    final displayName = currentUser.name.trim().isNotEmpty
+        ? currentUser.name.trim()
+        : 'ব্যবহারকারী';
+    final initial = displayName.substring(0, 1);
+    final subtitle = currentUser.phone.trim().isNotEmpty
+        ? '${currentUser.role.labelBn} · ${currentUser.phone.trim()}'
+        : currentUser.userId.trim().isNotEmpty
+            ? '${currentUser.role.labelBn} · @${currentUser.userId.trim()}'
+            : currentUser.role.labelBn;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -36,27 +49,27 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: AppSizes.lg),
                   Row(
                     children: [
-                      const CircleAvatar(
+                      CircleAvatar(
                         radius: 24,
-                        backgroundColor: Color(0xFFE8F5E9),
+                        backgroundColor: const Color(0xFFE8F5E9),
                         child: Text(
-                          'আ',
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.primary),
+                          initial,
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.primary),
                         ),
                       ),
                       const SizedBox(width: AppSizes.md),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'আব্দুল আজিজ',
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+                              displayName,
+                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
                             ),
-                            SizedBox(height: 2),
+                            const SizedBox(height: 2),
                             Text(
-                              'অ্যাডমিন · 01XXX-XXXXXX',
-                              style: TextStyle(fontSize: 12, color: Colors.white70),
+                              subtitle,
+                              style: const TextStyle(fontSize: 12, color: Colors.white70),
                             ),
                           ],
                         ),
@@ -67,9 +80,9 @@ class SettingsScreen extends ConsumerWidget {
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(AppSizes.radiusFull),
                         ),
-                        child: const Text(
-                          'অ্যাডমিন',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
+                        child: Text(
+                          currentUser.role.labelBn,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
                         ),
                       ),
                     ],
@@ -85,6 +98,7 @@ class SettingsScreen extends ConsumerWidget {
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 padding: const EdgeInsets.fromLTRB(AppSizes.lg, AppSizes.lg, AppSizes.lg, 96),
                 children: [
+                  if (currentUser.isManagerOrAdmin) ...[
                   // Team & Accounts Card (Page 10)
                   const Text(
                     AppStrings.teamAndAccounts,
@@ -102,7 +116,13 @@ class SettingsScreen extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(AppSizes.radiusLg),
                       child: Column(
                         children: [
-                          ...teamMembers.map((m) {
+                          if (isLoadingTeam && teamMembers.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.all(AppSizes.lg),
+                              child: LoadingWidget(),
+                            )
+                          else
+                            ...teamMembers.map((m) {
                             return ListTile(
                             leading: CircleAvatar(
                               radius: 16,
@@ -156,12 +176,13 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
+                  const SizedBox(height: 6),
                   const Text(
                     'শুধু অ্যাডমিন ম্যানেজার তৈরি ও আইডি-পাসওয়ার্ড সেট করতে পারেন। ম্যানেজার নিজের অধীনে সুপারভাইজার যোগ করেন।',
                     style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
                   ),
                   const SizedBox(height: AppSizes.xl),
+                  ],
 
                   // Other Settings
                   const Text(
@@ -170,16 +191,29 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSizes.sm),
 
-                  _settingRow(Icons.notifications_none_rounded, AppStrings.notificationSettings, () {}),
+                  _settingRow(
+                    Icons.notifications_none_rounded,
+                    AppStrings.notificationSettings,
+                    () => context.pushNamed(RouteNames.notifications),
+                  ),
                   const SizedBox(height: 8),
-                  _settingRow(Icons.table_chart_outlined, AppStrings.slotPriceSettings, () {
-                    context.pushNamed(RouteNames.slotPriceSettings);
-                  }),
-                  const SizedBox(height: 8),
+                  if (currentUser.isAdmin) ...[
+                    _settingRow(Icons.table_chart_outlined, AppStrings.slotPriceSettings, () {
+                      context.pushNamed(RouteNames.slotPriceSettings);
+                    }),
+                    const SizedBox(height: 8),
+                    _settingRow(Icons.backup_outlined, 'ডেটা ব্যাকআপ ও শেয়ার', () {
+                      _showBackupSheet(context);
+                    }),
+                    const SizedBox(height: 8),
+                  ],
                   _settingRow(
                     Icons.logout_rounded,
                     AppStrings.logout,
-                    () => context.go('/login'),
+                    () async {
+                      await ref.read(authRepositoryProvider).logout();
+                      if (context.mounted) context.go('/login');
+                    },
                     textColor: const Color(0xFFC62828),
                   ),
                 ],
@@ -214,6 +248,109 @@ class SettingsScreen extends ConsumerWidget {
           trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary),
         ),
       ),
+    );
+  }
+
+  void _showBackupSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppSizes.radiusXl)),
+      ),
+      builder: (sheetCtx) {
+        bool isProcessing = false;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            Future<void> runBackup({required bool share}) async {
+              if (isProcessing) return;
+              setSheetState(() => isProcessing = true);
+              try {
+                final result = await BackupService.createLocalBackup();
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                if (share) {
+                  await BackupService.shareBackupFile(result);
+                } else if (context.mounted) {
+                  showDialog<void>(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      title: const Text('ব্যাকআপ সম্পন্ন হয়েছে'),
+                      content: Text(
+                        'মোট রেকর্ড: ${result.totalRecords}\n\nফোল্ডার:\n${result.folderPath}\n\nফাইল:\n${result.fileName}',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dCtx),
+                          child: const Text('ঠিক আছে'),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(dCtx);
+                            BackupService.shareBackupFile(result);
+                          },
+                          icon: const Icon(Icons.share_rounded, size: 18),
+                          label: const Text('WhatsApp শেয়ার'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (ctx.mounted) {
+                  setSheetState(() => isProcessing = false);
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(content: Text('ব্যাকআপ ব্যর্থ হয়েছে: $e')),
+                  );
+                }
+              }
+            }
+
+            return Padding(
+              padding: const EdgeInsets.all(AppSizes.xl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'ডেটা ব্যাকআপ ও শেয়ার',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'সব ডেটা তারিখসহ আলাদা "${BackupService.folderName}" ফোল্ডারে JSON ফাইল হিসেবে সেভ হবে।',
+                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: AppSizes.xl),
+                  if (isProcessing)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppSizes.lg),
+                      child: LoadingWidget(),
+                    )
+                  else ...[
+                    ElevatedButton.icon(
+                      onPressed: () => runBackup(share: false),
+                      icon: const Icon(Icons.save_alt_rounded),
+                      label: const Text('ফোনে সেভ করুন'),
+                    ),
+                    const SizedBox(height: AppSizes.sm),
+                    OutlinedButton.icon(
+                      onPressed: () => runBackup(share: true),
+                      icon: const Icon(Icons.share_rounded),
+                      label: const Text('সেভ করে WhatsApp / শেয়ার করুন'),
+                    ),
+                  ],
+                  const SizedBox(height: AppSizes.sm),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

@@ -42,7 +42,10 @@ class _GiveRewardScreenState extends State<GiveRewardScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(AppStrings.giveReward),
-        backgroundColor: AppColors.primary,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(gradient: AppColors.headerGradient),
+        ),
         foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
@@ -54,9 +57,9 @@ class _GiveRewardScreenState extends State<GiveRewardScreen> {
             Container(
               padding: const EdgeInsets.all(AppSizes.lg),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF3CD),
+                color: AppColors.winnerBg,
                 borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-                border: Border.all(color: const Color(0xFFFFE0B2)),
+                border: Border.all(color: AppColors.winnerBorder),
               ),
               child: Row(
                 children: [
