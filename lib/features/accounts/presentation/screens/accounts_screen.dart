@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
@@ -449,9 +450,19 @@ class AccountsScreen extends ConsumerWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              entry.description,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.ink),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.description,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.ink),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  DateFormat('dd MMM, hh:mm a').format(entry.date),
+                  style: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                ),
+              ],
             ),
           ),
           if (entry.statusLabel != null) ...[

@@ -50,9 +50,12 @@ class AccountsNotifier extends StateNotifier<List<ExpenseModel>> {
     state = _repo.getEntriesForDate(date);
   }
 
-  void addEntry(ExpenseModel entry) {
-    _repo.addEntry(entry);
+  Future<void> addEntry(ExpenseModel entry) async {
     state = _repo.getEntriesForDate(_currentDate);
+    await _repo.addEntry(entry);
+    if (mounted) {
+      state = _repo.getEntriesForDate(_currentDate);
+    }
   }
 
   @override

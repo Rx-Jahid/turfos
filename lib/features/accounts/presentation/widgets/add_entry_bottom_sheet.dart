@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/helpers.dart';
+import '../../../booking/presentation/providers/booking_provider.dart';
 import '../../data/models/expense_model.dart';
 import '../../data/models/quick_option_model.dart';
 import '../providers/accounts_provider.dart';
@@ -18,6 +20,7 @@ class AddEntryBottomSheet extends ConsumerStatefulWidget {
       {required bool isIncomeInitial}) {
     return showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius:
@@ -37,13 +40,40 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
   final _descController = TextEditingController();
   final _amountController = TextEditingController();
   bool _saveToQuick = false;
+  bool _isSaving = false;
   String? _selectedChipName;
+  late DateTime _selectedDate;
+  late TimeOfDay _selectedTime;
 
   @override
   void initState() {
     super.initState();
     _isIncome = widget.isIncomeInitial;
+    _selectedDate = ref.read(selectedDateProvider);
+    _selectedTime = TimeOfDay.now();
     _setInitialChip();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2024),
+      lastDate: DateTime(2035),
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedDate = picked);
+    }
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _selectedTime,
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedTime = picked);
+    }
   }
 
   void _setInitialChip() {
@@ -240,23 +270,60 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
               ),
               const SizedBox(height: AppSizes.md),
 
-              // Amount & Date
+              // Amount
+              const Text('পরিমাণ (৳)',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _amountController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
+              ),
+              const SizedBox(height: AppSizes.md),
+
+              // Date & Time Pickers
               Row(
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('পরিমাণ (৳)',
+                        const Text('তারিখ',
                             style: TextStyle(
                                 fontSize: 13, fontWeight: FontWeight.w500)),
                         const SizedBox(height: 6),
-                        TextField(
-                          controller: _amountController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                              contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 10)),
+                        InkWell(
+                          onTap: _pickDate,
+                          borderRadius:
+                              BorderRadius.circular(AppSizes.radiusMd),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius:
+                                  BorderRadius.circular(AppSizes.radiusMd),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.calendar_today_outlined,
+                                    size: 16, color: AppColors.textSecondary),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    DateFormat('dd MMM yyyy')
+                                        .format(_selectedDate),
+                                    style: const TextStyle(
+                                        fontSize: 13.5, color: AppColors.ink),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -266,22 +333,39 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('তারিখ',
+                        const Text('সময়',
                             style: TextStyle(
                                 fontSize: 13, fontWeight: FontWeight.w500)),
                         const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius:
-                                BorderRadius.circular(AppSizes.radiusMd),
-                            border: Border.all(color: AppColors.border),
+                        InkWell(
+                          onTap: _pickTime,
+                          borderRadius:
+                              BorderRadius.circular(AppSizes.radiusMd),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius:
+                                  BorderRadius.circular(AppSizes.radiusMd),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.access_time_rounded,
+                                    size: 16, color: AppColors.textSecondary),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _selectedTime.format(context),
+                                    style: const TextStyle(
+                                        fontSize: 13.5, color: AppColors.ink),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          child: const Text('আজ, 22 Nov',
-                              style: TextStyle(
-                                  fontSize: 14, color: AppColors.ink)),
                         ),
                       ],
                     ),
@@ -311,31 +395,78 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
               // Save Button
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: themeColor),
-                onPressed: () {
-                  final amount = double.tryParse(_amountController.text) ?? 0;
-                  final newEntry = ExpenseModel(
-                    id: Helpers.generateId(),
-                    description: _descController.text.trim().isEmpty
-                        ? (_isIncome ? 'আয়' : 'খরচ')
-                        : _descController.text.trim(),
-                    amount: amount,
-                    date: DateTime.now(),
-                    isIncome: _isIncome,
-                  );
-                  ref.read(accountsEntriesProvider.notifier).addEntry(newEntry);
-                  if (_saveToQuick && _descController.text.isNotEmpty) {
-                    ref.read(accountsRepositoryProvider).addQuickOption(
-                          QuickOptionModel(
-                            id: Helpers.generateId(),
-                            name: _descController.text.trim(),
-                            defaultAmount: amount,
-                            isIncome: _isIncome,
-                          ),
+                onPressed: _isSaving
+                    ? null
+                    : () async {
+                        final amount =
+                            double.tryParse(_amountController.text.trim()) ?? 0;
+                        if (amount <= 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('অনুগ্রহ করে সঠিক পরিমাণ লিখুন'),
+                            ),
+                          );
+                          return;
+                        }
+                        setState(() => _isSaving = true);
+                        final entryDateTime = DateTime(
+                          _selectedDate.year,
+                          _selectedDate.month,
+                          _selectedDate.day,
+                          _selectedTime.hour,
+                          _selectedTime.minute,
                         );
-                  }
-                  Navigator.pop(context);
-                },
-                child: Text(_isIncome ? 'আয় সেভ করুন' : 'খরচ সেভ করুন'),
+                        final newEntry = ExpenseModel(
+                          id: Helpers.generateId(),
+                          description: _descController.text.trim().isEmpty
+                              ? (_isIncome ? 'আয়' : 'খরচ')
+                              : _descController.text.trim(),
+                          amount: amount,
+                          date: entryDateTime,
+                          isIncome: _isIncome,
+                        );
+                        try {
+                          ref.read(selectedDateProvider.notifier).state =
+                              DateTime(
+                            _selectedDate.year,
+                            _selectedDate.month,
+                            _selectedDate.day,
+                          );
+                          await ref
+                              .read(accountsEntriesProvider.notifier)
+                              .addEntry(newEntry);
+                          if (_saveToQuick && _descController.text.isNotEmpty) {
+                            ref.read(accountsRepositoryProvider).addQuickOption(
+                                  QuickOptionModel(
+                                    id: Helpers.generateId(),
+                                    name: _descController.text.trim(),
+                                    defaultAmount: amount,
+                                    isIncome: _isIncome,
+                                  ),
+                                );
+                          }
+                          if (context.mounted) Navigator.pop(context);
+                        } catch (e) {
+                          if (context.mounted) {
+                            setState(() => _isSaving = false);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('সেভ করা যায়নি: $e'),
+                              ),
+                            );
+                          }
+                        }
+                      },
+                child: _isSaving
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(_isIncome ? 'আয় সেভ করুন' : 'খরচ সেভ করুন'),
               ),
             ],
           ),

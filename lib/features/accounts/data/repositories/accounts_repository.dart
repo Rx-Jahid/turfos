@@ -29,21 +29,23 @@ class AccountsRepository {
   List<ExpenseModel> getAllEntries() => List.unmodifiable(_entries);
 
   List<ExpenseModel> getEntriesForDate(DateTime date) {
-    return _entries.where((e) => AppDateUtils.isSameDay(e.date, date)).toList();
+    final list =
+        _entries.where((e) => AppDateUtils.isSameDay(e.date, date)).toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+    return list;
   }
 
   List<QuickOptionModel> getQuickOptions({required bool isIncome}) {
     return _quickOptions.where((q) => q.isIncome == isIncome).toList();
   }
 
-  void addEntry(ExpenseModel entry) {
+  Future<void> addEntry(ExpenseModel entry) async {
     _entries.add(entry);
     if (FirebaseService.isConfigured) {
-      FirebaseService.firestore
+      await FirebaseService.firestore
           .collection(FirebaseService.accountsCollection)
           .doc(entry.id)
-          .set(entry.toMap())
-          .catchError((_) {});
+          .set(entry.toMap());
     }
   }
 
