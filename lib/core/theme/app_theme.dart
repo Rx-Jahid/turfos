@@ -8,6 +8,7 @@ class AppTheme {
 
   static ThemeData get lightTheme => ThemeData(
         useMaterial3: true,
+        platform: TargetPlatform.iOS,
         fontFamily: 'HindSiliguri',
         brightness: Brightness.light,
         scaffoldBackgroundColor: AppColors.background,
@@ -24,7 +25,7 @@ class AppTheme {
           foregroundColor: Colors.white,
           elevation: 0,
           scrolledUnderElevation: 0,
-          centerTitle: false,
+          centerTitle: true,
           systemOverlayStyle: SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
             statusBarIconBrightness: Brightness.light,

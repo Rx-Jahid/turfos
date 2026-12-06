@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -205,31 +205,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
 });
 
-CustomTransitionPage<void> _buildTransitionPage(
+Page<void> _buildTransitionPage(
   GoRouterState state,
   Widget child,
 ) {
-  return CustomTransitionPage<void>(
+  return CupertinoPage<void>(
     key: state.pageKey,
     child: child,
-    transitionDuration: const Duration(milliseconds: 300),
-    reverseTransitionDuration: const Duration(milliseconds: 260),
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeInOutCubic,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0.08, 0),
-            end: Offset.zero,
-          ).animate(curved),
-          child: child,
-        ),
-      );
-    },
   );
 }
 
@@ -248,44 +230,39 @@ class _AnimatedBranchContainer extends StatefulWidget {
 }
 
 class _AnimatedBranchContainerState extends State<_AnimatedBranchContainer> {
-  int _previousIndex = 0;
-  double _direction = 1.0;
+  late final PageController _pageController;
 
   @override
   void initState() {
     super.initState();
-    _previousIndex = widget.currentIndex;
+    _pageController = PageController(initialPage: widget.currentIndex);
   }
 
   @override
   void didUpdateWidget(covariant _AnimatedBranchContainer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.currentIndex != oldWidget.currentIndex) {
-      _direction = widget.currentIndex > _previousIndex ? 1.0 : -1.0;
-      _previousIndex = oldWidget.currentIndex;
+    if (widget.currentIndex != oldWidget.currentIndex &&
+        _pageController.hasClients) {
+      _pageController.animateToPage(
+        widget.currentIndex,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
     }
   }
 
   @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      key: ValueKey<int>(widget.currentIndex),
-      tween: Tween<double>(begin: 0.0, end: 1.0),
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOutCubic,
-      builder: (context, value, child) {
-        return Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset((1 - value) * 32 * _direction, 0),
-            child: child,
-          ),
-        );
-      },
-      child: IndexedStack(
-        index: widget.currentIndex,
-        children: widget.children,
-      ),
+    return PageView(
+      controller: _pageController,
+      physics: const NeverScrollableScrollPhysics(),
+      children: widget.children,
     );
   }
 }
