@@ -45,15 +45,26 @@ class UserModel {
 
   factory UserModel.fromMap(Map<String, dynamic> map, String docId) {
     final rawRole = (map['role'] as String? ?? '').trim().toLowerCase();
+    final UserRole parsedRole;
+    if (rawRole == 'admin' ||
+        rawRole == 'অ্যাডমিন' ||
+        rawRole == 'owner' ||
+        rawRole == 'superadmin') {
+      parsedRole = UserRole.admin;
+    } else if (rawRole == 'manager' || rawRole == 'ম্যানেজার') {
+      parsedRole = UserRole.manager;
+    } else {
+      parsedRole = UserRole.values.firstWhere(
+        (e) => e.name == rawRole,
+        orElse: () => UserRole.supervisor,
+      );
+    }
     return UserModel(
       id: docId,
       name: (map['name'] as String? ?? '').trim(),
       phone: (map['phone'] as String? ?? '').trim(),
       userId: (map['userId'] as String? ?? map['email'] as String? ?? '').trim(),
-      role: UserRole.values.firstWhere(
-        (e) => e.name == rawRole,
-        orElse: () => UserRole.supervisor,
-      ),
+      role: parsedRole,
       turfName: map['turfName'] as String? ?? 'Sabdi Bhai Bhai Turf Zone',
       canAddEditBooking: map['canAddEditBooking'] as bool? ?? true,
       canViewReports: map['canViewReports'] as bool? ?? true,

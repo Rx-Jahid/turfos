@@ -96,7 +96,7 @@ class SettingsScreen extends ConsumerWidget {
             Expanded(
               child: ListView(
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                padding: const EdgeInsets.fromLTRB(AppSizes.lg, AppSizes.lg, AppSizes.lg, 96),
+                padding: const EdgeInsets.fromLTRB(AppSizes.lg, AppSizes.lg, AppSizes.lg, 112),
                 children: [
                   if (currentUser.isManagerOrAdmin) ...[
                   // Team & Accounts Card (Page 10)
@@ -128,7 +128,9 @@ class SettingsScreen extends ConsumerWidget {
                               radius: 16,
                               backgroundColor: const Color(0xFFE8F5E9),
                               child: Text(
-                                m.name.substring(0, 1),
+                                m.name.trim().isNotEmpty
+                                    ? m.name.trim().substring(0, 1)
+                                    : 'U',
                                 style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
                               ),
                             ),
@@ -197,8 +199,8 @@ class SettingsScreen extends ConsumerWidget {
                     () => context.pushNamed(RouteNames.notifications),
                   ),
                   const SizedBox(height: 8),
-                  if (currentUser.isAdmin) ...[
-                    _settingRow(Icons.table_chart_outlined, AppStrings.slotPriceSettings, () {
+                  if (currentUser.isManagerOrAdmin) ...[
+                    _settingRow(Icons.schedule_rounded, AppStrings.slotPriceSettings, () {
                       context.pushNamed(RouteNames.slotPriceSettings);
                     }),
                     const SizedBox(height: 8),

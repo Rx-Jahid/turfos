@@ -16,6 +16,46 @@ class SlotDefinition {
   });
 
   String get timeRange => '$startTime – $endTime';
+
+  SlotDefinition copyWith({
+    int? index,
+    String? startTime,
+    String? endTime,
+    double? defaultPrice,
+    SlotPeriod? period,
+  }) {
+    return SlotDefinition(
+      index: index ?? this.index,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      defaultPrice: defaultPrice ?? this.defaultPrice,
+      period: period ?? this.period,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'index': index,
+      'startTime': startTime,
+      'endTime': endTime,
+      'defaultPrice': defaultPrice,
+      'period': period.name,
+    };
+  }
+
+  factory SlotDefinition.fromMap(Map<String, dynamic> map) {
+    final periodName = (map['period'] as String? ?? '').trim().toLowerCase();
+    return SlotDefinition(
+      index: (map['index'] as num?)?.toInt() ?? 0,
+      startTime: map['startTime'] as String? ?? '',
+      endTime: map['endTime'] as String? ?? '',
+      defaultPrice: (map['defaultPrice'] as num?)?.toDouble() ?? 0,
+      period: SlotPeriod.values.firstWhere(
+        (e) => e.name == periodName,
+        orElse: () => SlotPeriod.morning,
+      ),
+    );
+  }
 }
 
 class SlotConfig {

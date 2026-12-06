@@ -16,6 +16,8 @@ import 'package:sbbturfzone/core/utils/auth_error_helper.dart';
 import 'package:sbbturfzone/features/auth/data/models/user_model.dart';
 import 'package:sbbturfzone/features/auth/presentation/providers/auth_provider.dart';
 import 'package:sbbturfzone/features/reports/presentation/screens/reports_screen.dart';
+import 'package:sbbturfzone/features/settings/presentation/screens/settings_screen.dart';
+import 'package:sbbturfzone/features/settings/presentation/screens/slot_price_settings_screen.dart';
 import 'package:sbbturfzone/shared/widgets/app_error_dialog.dart';
 import 'package:sbbturfzone/features/accounts/presentation/screens/accounts_screen.dart';
 import 'package:sbbturfzone/features/booking/data/models/booking_model.dart';
@@ -328,5 +330,54 @@ void main() {
     final decoded = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     expect(decoded['app'], 'Sabdi Bhai Bhai Turf Zone');
     expect(decoded['collections'], isA<Map<String, dynamic>>());
+  });
+
+  testWidgets('SettingsScreen shows Team, Slot Settings, and Backup for Admin',
+      (WidgetTester tester) async {
+    const adminUser = UserModel(
+      id: 'u1',
+      name: 'অ্যাডমিন',
+      phone: '01711000000',
+      userId: 'admin',
+      role: UserRole.admin,
+      turfName: 'Sabdi Bhai Bhai Turf Zone',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWithValue(adminUser),
+        ],
+        child: const MaterialApp(
+          home: SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.teamAndAccounts), findsOneWidget);
+    expect(find.text(AppStrings.slotPriceSettings), findsOneWidget);
+    expect(find.text('ডেটা ব্যাকআপ ও শেয়ার'), findsOneWidget);
+  });
+
+  testWidgets('SlotPriceSettingsScreen allows editing slot time, count, and price',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: SlotPriceSettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('মোট স্লট: 14টি'), findsOneWidget);
+    expect(find.text('নতুন স্লট'), findsOneWidget);
+
+    await tester.tap(find.text('06:00 AM – 07:30 AM'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('স্লট ও সময় পরিবর্তন'), findsOneWidget);
+    expect(find.text('স্লট মূল্য (৳)'), findsOneWidget);
   });
 }

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/slot_config.dart';
+import '../../../../core/enums/slot_period.dart';
 import '../../../../core/services/firebase_service.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../notifications/data/models/notification_model.dart';
@@ -106,6 +108,113 @@ final allBookingsProvider = Provider<List<BookingModel>>((ref) {
   return ref.watch(bookingRepositoryProvider).getAllBookings();
 });
 
-final slotsListProvider = Provider<List<SlotDefinition>>((ref) {
-  return SlotConfig.defaultSlots;
+final slotsListProvider =
+    StateNotifierProvider<SlotConfigNotifier, List<SlotDefinition>>((ref) {
+  return SlotConfigNotifier();
 });
+
+class SlotConfigNotifier extends StateNotifier<List<SlotDefinition>> {
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _sub;
+
+  SlotConfigNotifier() : super(SlotConfig.defaultSlots) {
+    if (FirebaseService.isConfigured) {
+      _sub = FirebaseService.firestore
+          .collection(FirebaseService.configCollection)
+          .doc('slots')
+          .snapshots()
+          .listen(
+        (doc) {
+          if (!mounted) return;
+          final data = doc.data();
+          if (data != null && data['slots'] is List) {
+            final parsed = (data['slots'] as List)
+                .whereType<Map>()
+                .map((m) =>
+                    SlotDefinition.fromMap(Map<String, dynamic>.from(m)))
+                .toList()
+              ..sort((a, b) => a.index.compareTo(b.index));
+            if (parsed.isNotEmpty) {
+              state = parsed;
+            }
+          }
+        },
+        onError: (_) {},
+      );
+    }
+  }
+
+  Future<void> _saveToFirestore(List<SlotDefinition> slots) async {
+    if (!FirebaseService.isConfigured) return;
+    await FirebaseService.firestore
+        .collection(FirebaseService.configCollection)
+        .doc('slots')
+        .set({
+      'slots': slots.map((s) => s.toMap()).toList(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  Future<void> updateSlot(
+    int slotIndex, {
+    required String startTime,
+    required String endTime,
+    required double defaultPrice,
+    required SlotPeriod period,
+  }) async {
+    final updated = state
+        .map(
+          (s) => s.index == slotIndex
+              ? s.copyWith(
+                  startTime: startTime,
+                  endTime: endTime,
+                  defaultPrice: defaultPrice,
+                  period: period,
+                )
+              : s,
+        )
+        .toList();
+    state = updated;
+    await _saveToFirestore(updated);
+  }
+
+  Future<void> addSlot({
+    required String startTime,
+    required String endTime,
+    required double defaultPrice,
+    required SlotPeriod period,
+  }) async {
+    final nextIndex = state.isEmpty
+        ? 0
+        : state.map((s) => s.index).reduce((a, b) => a > b ? a : b) + 1;
+    final updated = [
+      ...state,
+      SlotDefinition(
+        index: nextIndex,
+        startTime: startTime,
+        endTime: endTime,
+        defaultPrice: defaultPrice,
+        period: period,
+      ),
+    ];
+    state = updated;
+    await _saveToFirestore(updated);
+  }
+
+  Future<void> deleteSlot(int slotIndex) async {
+    if (state.length <= 1) return;
+    final updated = state.where((s) => s.index != slotIndex).toList();
+    state = updated;
+    await _saveToFirestore(updated);
+  }
+
+  Future<void> resetDefaults() async {
+    state = SlotConfig.defaultSlots;
+    await _saveToFirestore(SlotConfig.defaultSlots);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+}

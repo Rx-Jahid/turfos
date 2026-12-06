@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
-import '../../../../core/constants/slot_config.dart';
 import '../../../../core/enums/slot_period.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_utils.dart';
@@ -96,18 +95,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final periodDaysCount =
         _tabIndex == 0 ? 1 : (_tabIndex == 1 ? 7 : daysInFocusMonth);
 
+    final slots = ref.watch(slotsListProvider);
     double calcUtilization(SlotPeriod period) {
-      final slotsInPeriod =
-          SlotConfig.defaultSlots.where((s) => s.period == period).length;
+      final slotsInPeriod = slots.where((s) => s.period == period).length;
       final totalCapacity = slotsInPeriod * periodDaysCount;
       if (totalCapacity == 0) return 0;
 
       int bookedCount = 0;
       for (final b in filteredBookings) {
-        if (b.slotIndex >= 0 && b.slotIndex < SlotConfig.defaultSlots.length) {
-          if (SlotConfig.defaultSlots[b.slotIndex].period == period) {
-            bookedCount++;
-          }
+        final match = slots.where((s) => s.index == b.slotIndex);
+        if (match.isNotEmpty && match.first.period == period) {
+          bookedCount++;
         }
       }
       return (bookedCount / totalCapacity).clamp(0.0, 1.0);
@@ -215,110 +213,113 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   : isLoading
                       ? const LoadingWidget()
                       : ListView(
-                      physics: const BouncingScrollPhysics(
-                          parent: AlwaysScrollableScrollPhysics()),
-                      padding: const EdgeInsets.fromLTRB(
-                          AppSizes.lg, AppSizes.lg, AppSizes.lg, 96),
-                      children: [
-                        // Month navigation
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          physics: const BouncingScrollPhysics(
+                              parent: AlwaysScrollableScrollPhysics()),
+                          padding: const EdgeInsets.fromLTRB(
+                              AppSizes.lg, AppSizes.lg, AppSizes.lg, 96),
                           children: [
-                            IconButton(
-                              onPressed: () => _changeMonth(-1),
-                              icon: const Icon(Icons.chevron_left_rounded),
+                            // Month navigation
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                IconButton(
+                                  onPressed: () => _changeMonth(-1),
+                                  icon: const Icon(Icons.chevron_left_rounded),
+                                ),
+                                Text(
+                                  AppDateUtils.formatMonthYearBn(_focusedMonth),
+                                  style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.ink),
+                                ),
+                                IconButton(
+                                  onPressed: () => _changeMonth(1),
+                                  icon: const Icon(Icons.chevron_right_rounded),
+                                ),
+                              ],
                             ),
-                            Text(
-                              AppDateUtils.formatMonthYearBn(_focusedMonth),
-                              style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.ink),
+                            const SizedBox(height: AppSizes.sm),
+
+                            // Calendar Heatmap Grid
+                            _buildHeatmapGrid(
+                                daysInFocusMonth, dailyIncome, now),
+                            const SizedBox(height: AppSizes.sm),
+
+                            // Heatmap Legend (কম -> বেশি)
+                            Row(
+                              children: [
+                                const Text('কম',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary)),
+                                const SizedBox(width: 8),
+                                _legendBox(const Color(0xFFFDF0F3)),
+                                const SizedBox(width: 4),
+                                _legendBox(const Color(0xFFFAD1DC)),
+                                const SizedBox(width: 4),
+                                _legendBox(AppColors.primaryAccent),
+                                const SizedBox(width: 4),
+                                _legendBox(AppColors.primary),
+                                const SizedBox(width: 8),
+                                const Text('বেশি',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary)),
+                              ],
                             ),
-                            IconButton(
-                              onPressed: () => _changeMonth(1),
-                              icon: const Icon(Icons.chevron_right_rounded),
+                            const SizedBox(height: AppSizes.lg),
+
+                            // Total Summary Cards
+                            Row(
+                              children: [
+                                _summaryCard(AppStrings.totalIncome,
+                                    totalIncome, AppColors.primary),
+                                const SizedBox(width: AppSizes.sm),
+                                _summaryCard(AppStrings.totalExpense,
+                                    totalExpense, const Color(0xFFC62828)),
+                                const SizedBox(width: AppSizes.sm),
+                                _summaryCard(AppStrings.netProfitLabel,
+                                    netProfit, AppColors.primaryDark),
+                              ],
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSizes.sm),
+                            const SizedBox(height: AppSizes.lg),
 
-                        // Calendar Heatmap Grid
-                        _buildHeatmapGrid(daysInFocusMonth, dailyIncome, now),
-                        const SizedBox(height: AppSizes.sm),
-
-                        // Heatmap Legend (কম -> বেশি)
-                        Row(
-                          children: [
-                            const Text('কম',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary)),
-                            const SizedBox(width: 8),
-                            _legendBox(const Color(0xFFFDF0F3)),
-                            const SizedBox(width: 4),
-                            _legendBox(const Color(0xFFFAD1DC)),
-                            const SizedBox(width: 4),
-                            _legendBox(AppColors.primaryAccent),
-                            const SizedBox(width: 4),
-                            _legendBox(AppColors.primary),
-                            const SizedBox(width: 8),
-                            const Text('বেশি',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary)),
-                          ],
-                        ),
-                        const SizedBox(height: AppSizes.lg),
-
-                        // Total Summary Cards
-                        Row(
-                          children: [
-                            _summaryCard(AppStrings.totalIncome, totalIncome,
-                                AppColors.primary),
-                            const SizedBox(width: AppSizes.sm),
-                            _summaryCard(AppStrings.totalExpense, totalExpense,
-                                const Color(0xFFC62828)),
-                            const SizedBox(width: AppSizes.sm),
-                            _summaryCard(AppStrings.netProfitLabel, netProfit,
-                                AppColors.primaryDark),
-                          ],
-                        ),
-                        const SizedBox(height: AppSizes.lg),
-
-                        // Slot Utilization Card
-                        Container(
-                          padding: const EdgeInsets.all(AppSizes.lg),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius:
-                                BorderRadius.circular(AppSizes.radiusLg),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                AppStrings.slotUtilization,
-                                style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.ink),
+                            // Slot Utilization Card
+                            Container(
+                              padding: const EdgeInsets.all(AppSizes.lg),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius:
+                                    BorderRadius.circular(AppSizes.radiusLg),
+                                border: Border.all(color: AppColors.border),
                               ),
-                              const SizedBox(height: AppSizes.md),
-                              _utilizationRow(AppStrings.morning, morningUtil,
-                                  '${(morningUtil * 100).round()}%'),
-                              const SizedBox(height: 10),
-                              _utilizationRow(AppStrings.midday, middayUtil,
-                                  '${(middayUtil * 100).round()}%'),
-                              const SizedBox(height: 10),
-                              _utilizationRow(AppStrings.night, nightUtil,
-                                  '${(nightUtil * 100).round()}%'),
-                            ],
-                          ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    AppStrings.slotUtilization,
+                                    style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.ink),
+                                  ),
+                                  const SizedBox(height: AppSizes.md),
+                                  _utilizationRow(
+                                      AppStrings.morning,
+                                      morningUtil,
+                                      '${(morningUtil * 100).round()}%'),
+                                  const SizedBox(height: 10),
+                                  _utilizationRow(AppStrings.midday, middayUtil,
+                                      '${(middayUtil * 100).round()}%'),
+                                  const SizedBox(height: 10),
+                                  _utilizationRow(AppStrings.night, nightUtil,
+                                      '${(nightUtil * 100).round()}%'),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
             ),
           ],
         ),

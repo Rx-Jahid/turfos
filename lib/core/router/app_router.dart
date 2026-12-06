@@ -43,10 +43,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (!isAuthRoute) {
         final user = ref.read(currentUserProvider);
-        if (path == '/settings/slot-prices' && !user.isAdmin) {
+        if (path == '/slot-price-settings' && !user.isManagerOrAdmin) {
           return '/settings';
         }
-        if ((path == '/settings/team' || path == '/settings/create-account') &&
+        if ((path == '/team-management' || path == '/create-account') &&
             !user.isManagerOrAdmin) {
           return '/settings';
         }

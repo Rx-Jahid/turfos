@@ -110,7 +110,7 @@ class AppStrings {
   static const String createManager = '+ ম্যানেজার তৈরি';
   static const String addSupervisor = '+ সুপারভাইজার';
   static const String notificationSettings = 'নোটিফিকেশন সেটিংস';
-  static const String slotPriceSettings = 'স্লট ও প্রাইস';
+  static const String slotPriceSettings = 'স্লট, সময় ও প্রাইস সেটিংস';
   static const String logout = 'লগআউট';
   static const String addEditBooking = 'বুকিং যোগ / এডিট';
   static const String viewReports = 'হিসাব ও রিপোর্ট দেখা';
