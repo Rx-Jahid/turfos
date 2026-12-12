@@ -136,6 +136,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             BookingFormScreen(
               slotIndex: extra?['slotIndex'] as int?,
               bookingId: extra?['bookingId'] as String?,
+              initialCustomerName: extra?['customerName'] as String?,
+              initialCustomerPhone: extra?['customerPhone'] as String?,
             ),
           );
         },

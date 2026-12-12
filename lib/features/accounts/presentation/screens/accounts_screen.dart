@@ -229,7 +229,7 @@ class AccountsScreen extends ConsumerWidget {
                                 ),
                                 SizedBox(height: 2),
                                 Text(
-                                  'দৈনিক, সাপ্তাহিক, মাসিক লাভ-ক্ষতি ও হিটম্যাপ দেখুন',
+                                  'দৈনিক, সাপ্তাহিক, মাসিক ও বার্ষিক লাভ-ক্ষতি ও হিটম্যাপ দেখুন',
                                   style: TextStyle(color: Colors.white70, fontSize: 11.5),
                                 ),
                               ],

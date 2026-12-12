@@ -6,6 +6,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/enums/user_role.dart';
+import '../../../../core/services/connectivity_service.dart';
 import '../../../../core/utils/helpers.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../auth/data/models/user_model.dart';
@@ -222,6 +223,8 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
 
             ElevatedButton(
               onPressed: () async {
+                final online = await ConnectivityService.ensureOnline(context);
+                if (!online || !context.mounted) return;
                 final newMember = UserModel(
                   id: Helpers.generateId(),
                   name: _nameController.text.trim().isEmpty ? 'নতুন সদস্য' : _nameController.text.trim(),

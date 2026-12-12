@@ -7,6 +7,7 @@ import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/enums/booking_status.dart';
 import '../../../../core/enums/discount_type.dart';
+import '../../../../core/services/connectivity_service.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/helpers.dart';
@@ -18,8 +19,16 @@ import '../providers/booking_provider.dart';
 class BookingFormScreen extends ConsumerStatefulWidget {
   final int? slotIndex;
   final String? bookingId;
+  final String? initialCustomerName;
+  final String? initialCustomerPhone;
 
-  const BookingFormScreen({super.key, this.slotIndex, this.bookingId});
+  const BookingFormScreen({
+    super.key,
+    this.slotIndex,
+    this.bookingId,
+    this.initialCustomerName,
+    this.initialCustomerPhone,
+  });
 
   @override
   ConsumerState<BookingFormScreen> createState() => _BookingFormScreenState();
@@ -29,10 +38,11 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
-  final _discountController = TextEditingController(text: '10');
+  final _discountController = TextEditingController();
   final _advanceController = TextEditingController(text: '1000');
 
   late int _slotIndex;
+  late DateTime _selectedDate;
   BookingStatus _status = BookingStatus.advance;
   DiscountType _discountType = DiscountType.percentage;
 
@@ -40,10 +50,20 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
   void initState() {
     super.initState();
     _slotIndex = widget.slotIndex ?? 1;
+    _selectedDate = ref.read(selectedDateProvider);
+
+    if (widget.initialCustomerName != null &&
+        widget.initialCustomerName!.trim().isNotEmpty) {
+      _nameController.text = widget.initialCustomerName!.trim();
+    }
+    if (widget.initialCustomerPhone != null &&
+        widget.initialCustomerPhone!.trim().isNotEmpty) {
+      _phoneController.text = widget.initialCustomerPhone!.trim();
+    }
 
     if (widget.bookingId != null) {
       final existing = ref
-          .read(bookingsProvider)
+          .read(allBookingsProvider)
           .where((b) => b.id == widget.bookingId)
           .firstOrNull;
       if (existing != null) {
@@ -52,6 +72,11 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
         _addressController.text = existing.customerAddress;
         _status = existing.status;
         _slotIndex = existing.slotIndex;
+        _selectedDate = existing.date;
+        _discountType = existing.discountType;
+        _discountController.text = existing.discountValue > 0
+            ? existing.discountValue.toInt().toString()
+            : '';
         _advanceController.text = existing.advance.toInt().toString();
       }
     }
@@ -75,7 +100,7 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
     final slots = ref.watch(slotsListProvider);
     final currentSlot = slots.firstWhere((s) => s.index == _slotIndex,
         orElse: () => slots.first);
-    final selectedDate = ref.watch(selectedDateProvider);
+    final selectedDate = _selectedDate;
 
     final slotPrice = currentSlot.defaultPrice;
     final discountVal =
@@ -138,28 +163,35 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                   color: AppColors.textPrimary),
             ),
             const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppSizes.lg, vertical: AppSizes.md),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${AppDateUtils.formatFullDateBn(selectedDate)} · ${currentSlot.timeRange}',
-                      style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink),
+            InkWell(
+              onTap: _showDateAndSlotPicker,
+              borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSizes.lg, vertical: AppSizes.md),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.calendar_month_rounded,
+                        size: 18, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${AppDateUtils.formatFullDateBn(selectedDate)} (${AppDateUtils.formatDayNameBn(selectedDate)}) · ${currentSlot.timeRange}',
+                        style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.ink),
+                      ),
                     ),
-                  ),
-                  const Icon(Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.textTertiary),
-                ],
+                    const Icon(Icons.keyboard_arrow_down_rounded,
+                        color: AppColors.textTertiary),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: AppSizes.md),
@@ -319,7 +351,10 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                   child: ElevatedButton(
                     onPressed: !canEditBooking
                         ? null
-                        : () {
+                        : () async {
+                      final online =
+                          await ConnectivityService.ensureOnline(context);
+                      if (!online || !context.mounted) return;
                       final newBooking = BookingModel(
                         id: widget.bookingId ?? Helpers.generateId(),
                         slotIndex: _slotIndex,
@@ -346,6 +381,8 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
                             : currentUser.userId,
                         bookedByUserId: currentUser.userId,
                       );
+                      ref.read(selectedDateProvider.notifier).state =
+                          selectedDate;
                       ref
                           .read(bookingsProvider.notifier)
                           .saveBooking(newBooking);
@@ -359,6 +396,246 @@ class _BookingFormScreenState extends ConsumerState<BookingFormScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _showDateAndSlotPicker() async {
+    DateTime tempDate = _selectedDate;
+    int tempSlot = _slotIndex;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(AppSizes.radiusXl)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final slots = ref.read(slotsListProvider);
+            final allBookings = ref.read(allBookingsProvider);
+            final dayBookings = allBookings
+                .where((b) =>
+                    b.status != BookingStatus.free &&
+                    AppDateUtils.isSameDay(b.date, tempDate) &&
+                    b.id != widget.bookingId)
+                .toList();
+            final bookedSlotIndices =
+                dayBookings.map((b) => b.slotIndex).toSet();
+
+            return SafeArea(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(ctx).size.height * 0.78,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppSizes.lg, AppSizes.md, AppSizes.lg, AppSizes.lg),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.border,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSizes.md),
+                      const Text(
+                        'তারিখ ও স্লট নির্বাচন করুন',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: AppSizes.md),
+
+                      // Date Picker Row
+                      InkWell(
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: tempDate,
+                            firstDate: DateTime(2023),
+                            lastDate: DateTime(2032),
+                          );
+                          if (picked != null) {
+                            setSheetState(() => tempDate = picked);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: AppColors.paidBg.withOpacity(0.5),
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.radiusMd),
+                            border: Border.all(
+                                color: AppColors.primary.withOpacity(0.4)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.calendar_month_rounded,
+                                  color: AppColors.primary, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  '${AppDateUtils.formatFullDateBn(tempDate)} (${AppDateUtils.formatDayNameBn(tempDate)})',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.ink,
+                                  ),
+                                ),
+                              ),
+                              const Text(
+                                'পরিবর্তন',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSizes.md),
+                      const Text(
+                        'সময় / স্লট বাছাই করুন',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSizes.sm),
+
+                      // Slot List
+                      Flexible(
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: slots.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 6),
+                          itemBuilder: (_, index) {
+                            final slot = slots[index];
+                            final isBooked =
+                                bookedSlotIndices.contains(slot.index);
+                            final isSelected = tempSlot == slot.index;
+
+                            return InkWell(
+                              onTap: isBooked
+                                  ? null
+                                  : () {
+                                      setSheetState(
+                                          () => tempSlot = slot.index);
+                                    },
+                              borderRadius:
+                                  BorderRadius.circular(AppSizes.radiusMd),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: isBooked
+                                      ? AppColors.background
+                                      : (isSelected
+                                          ? AppColors.primary.withOpacity(0.1)
+                                          : AppColors.surface),
+                                  borderRadius:
+                                      BorderRadius.circular(AppSizes.radiusMd),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : AppColors.border,
+                                    width: isSelected ? 1.5 : 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      isSelected
+                                          ? Icons.radio_button_checked_rounded
+                                          : Icons.radio_button_off_rounded,
+                                      size: 18,
+                                      color: isBooked
+                                          ? AppColors.textTertiary
+                                          : (isSelected
+                                              ? AppColors.primary
+                                              : AppColors.textSecondary),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        slot.timeRange,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: isBooked
+                                              ? AppColors.textTertiary
+                                              : AppColors.ink,
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: isBooked
+                                            ? const Color(0xFFFEE2E2)
+                                            : AppColors.paidBg,
+                                        borderRadius: BorderRadius.circular(
+                                            AppSizes.radiusFull),
+                                      ),
+                                      child: Text(
+                                        isBooked
+                                            ? 'বুকড'
+                                            : CurrencyFormatter.format(
+                                                slot.defaultPrice),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: isBooked
+                                              ? const Color(0xFFC62828)
+                                              : AppColors.paidFg,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: AppSizes.md),
+                      ElevatedButton(
+                        onPressed: () {
+                          setState(() {
+                            _selectedDate = tempDate;
+                            _slotIndex = tempSlot;
+                          });
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text('নিশ্চিত করুন'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 

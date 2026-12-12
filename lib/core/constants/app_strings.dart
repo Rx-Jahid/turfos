@@ -75,6 +75,7 @@ class AppStrings {
   static const String daily = 'দৈনিক';
   static const String weekly = 'সাপ্তাহিক';
   static const String monthly = 'মাসিক';
+  static const String yearly = 'বার্ষিক';
   static const String totalIncome = 'মোট আয়';
   static const String totalExpense = 'মোট খরচ';
   static const String netProfitLabel = 'নিট লাভ';

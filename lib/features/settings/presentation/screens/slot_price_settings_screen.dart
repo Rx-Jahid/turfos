@@ -7,6 +7,7 @@ import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/constants/slot_config.dart';
 import '../../../../core/enums/slot_period.dart';
+import '../../../../core/services/connectivity_service.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/section_header.dart';
 import '../../../booking/presentation/providers/booking_provider.dart';
@@ -160,6 +161,9 @@ class SlotPriceSettingsScreen extends ConsumerWidget {
                         );
                         return;
                       }
+                      final online =
+                          await ConnectivityService.ensureOnline(ctx);
+                      if (!online || !ctx.mounted) return;
                       setDialogState(() => isSaving = true);
                       final startStr = _formatTimeOfDay(startTod);
                       final endStr = _formatTimeOfDay(endTod);

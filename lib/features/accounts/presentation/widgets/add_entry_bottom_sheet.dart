@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/services/connectivity_service.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/helpers.dart';
 import '../../../booking/presentation/providers/booking_provider.dart';
@@ -408,6 +409,9 @@ class _AddEntryBottomSheetState extends ConsumerState<AddEntryBottomSheet> {
                           );
                           return;
                         }
+                        final online =
+                            await ConnectivityService.ensureOnline(context);
+                        if (!online || !context.mounted) return;
                         setState(() => _isSaving = true);
                         final entryDateTime = DateTime(
                           _selectedDate.year,

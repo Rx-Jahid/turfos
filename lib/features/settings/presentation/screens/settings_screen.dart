@@ -193,12 +193,6 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSizes.sm),
 
-                  _settingRow(
-                    Icons.notifications_none_rounded,
-                    AppStrings.notificationSettings,
-                    () => context.pushNamed(RouteNames.notifications),
-                  ),
-                  const SizedBox(height: 8),
                   if (currentUser.isManagerOrAdmin) ...[
                     _settingRow(Icons.schedule_rounded, AppStrings.slotPriceSettings, () {
                       context.pushNamed(RouteNames.slotPriceSettings);

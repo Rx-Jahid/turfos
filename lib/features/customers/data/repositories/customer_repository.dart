@@ -1,8 +1,18 @@
+import '../../../../core/enums/booking_status.dart';
 import '../../../../core/services/firebase_service.dart';
+import '../../../booking/data/models/booking_model.dart';
 import '../models/customer_model.dart';
 
 class CustomerRepository {
   final List<CustomerModel> _customers = [];
+
+  static String normalizePhone(String phone) {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    if (digits.startsWith('88') && digits.length > 11) {
+      return digits.substring(2);
+    }
+    return digits;
+  }
 
   List<CustomerModel> getCustomers() => List.unmodifiable(_customers);
 
@@ -12,6 +22,22 @@ class CustomerRepository {
     } catch (_) {
       return null;
     }
+  }
+
+  CustomerModel? findByPhoneOrName(String phone, String name) {
+    final normPhone = normalizePhone(phone);
+    if (normPhone.isNotEmpty) {
+      for (final c in _customers) {
+        if (normalizePhone(c.phone) == normPhone) return c;
+      }
+    }
+    final cleanName = name.trim().toLowerCase();
+    if (cleanName.isNotEmpty) {
+      for (final c in _customers) {
+        if (c.name.trim().toLowerCase() == cleanName) return c;
+      }
+    }
+    return null;
   }
 
   Future<void> saveCustomer(CustomerModel customer) async {
@@ -27,6 +53,55 @@ class CustomerRepository {
           .doc(customer.id)
           .set(customer.toMap());
     }
+  }
+
+  /// Creates or updates a customer record in Firestore whenever a booking is saved.
+  Future<void> upsertFromBooking(
+    BookingModel booking,
+    List<BookingModel> allBookings,
+  ) async {
+    final name = booking.customerName.trim();
+    final phone = booking.customerPhone.trim();
+    if (name.isEmpty && phone.isEmpty) return;
+
+    final existing = findByPhoneOrName(phone, name);
+    final normPhone = normalizePhone(phone);
+    final docId = existing?.id ??
+        (normPhone.isNotEmpty
+            ? 'cust_$normPhone'
+            : 'cust_${DateTime.now().millisecondsSinceEpoch}');
+
+    final matchingBookings = allBookings.where((b) {
+      if (b.status == BookingStatus.free) return false;
+      final bPhone = normalizePhone(b.customerPhone);
+      if (normPhone.isNotEmpty && bPhone.isNotEmpty) {
+        return bPhone == normPhone;
+      }
+      return b.customerName.trim().toLowerCase() == name.toLowerCase();
+    }).toList();
+
+    final totalBookings = matchingBookings.length;
+    final totalPaid = matchingBookings.fold<double>(0, (s, b) => s + b.advance);
+    final totalDiscount =
+        matchingBookings.fold<double>(0, (s, b) => s + b.discountAmount);
+    final discountBookingsCount =
+        matchingBookings.where((b) => b.discountAmount > 0).length;
+    final due = matchingBookings.fold<double>(0, (s, b) => s + b.due);
+
+    final updated = CustomerModel(
+      id: docId,
+      name: name.isNotEmpty ? name : (existing?.name ?? 'গ্রাহক'),
+      phone: phone.isNotEmpty ? phone : (existing?.phone ?? ''),
+      totalBookings: totalBookings,
+      totalPaid: totalPaid,
+      totalDiscount: totalDiscount,
+      discountBookingsCount: discountBookingsCount,
+      due: due,
+      rank: existing?.rank ?? 0,
+      isRegular: (existing?.isRegular ?? false) || totalBookings >= 3,
+    );
+
+    await saveCustomer(updated);
   }
 
   Stream<List<CustomerModel>> watchCustomers() {

@@ -6,6 +6,7 @@ import '../../../../core/constants/slot_config.dart';
 import '../../../../core/enums/slot_period.dart';
 import '../../../../core/services/firebase_service.dart';
 import '../../../../core/services/notification_service.dart';
+import '../../../customers/presentation/providers/customer_provider.dart';
 import '../../../notifications/data/models/notification_model.dart';
 import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../data/models/booking_model.dart';
@@ -64,6 +65,12 @@ class BookingsNotifier extends StateNotifier<List<BookingModel>> {
     _repo.saveBooking(booking);
     state = _repo.getBookingsForDate(_currentDate);
     NotificationService.scheduleSlotReminder(booking);
+
+    // Keep Firestore customers collection synced with bookings
+    _ref
+        .read(customerRepositoryProvider)
+        .upsertFromBooking(booking, _repo.getAllBookings())
+        .catchError((_) {});
 
     final bookedBy = booking.bookedByName.trim().isNotEmpty
         ? booking.bookedByName.trim()

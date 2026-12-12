@@ -7,6 +7,7 @@ import '../../../../core/constants/app_strings.dart';
 import '../../../../core/enums/booking_status.dart';
 import '../../../../core/enums/slot_period.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../../core/services/phone_service.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../shared/widgets/liquid_glass_container.dart';
@@ -119,17 +120,38 @@ class _BookingListScreenState extends ConsumerState<BookingListScreen> {
                   ),
                 ],
                 const SizedBox(height: AppSizes.xl),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                          content: Text(
-                              '${booking.customerName} কে কল করা হচ্ছে (${booking.customerPhone})...')),
-                    );
-                  },
-                  icon: const Icon(Icons.phone_outlined),
-                  label: const Text(AppStrings.callClient),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          PhoneService.callNumber(
+                            context,
+                            booking.customerPhone,
+                            customerName: booking.customerName,
+                          );
+                        },
+                        icon: const Icon(Icons.phone_outlined),
+                        label: const Text(AppStrings.callClient),
+                      ),
+                    ),
+                    const SizedBox(width: AppSizes.sm),
+                    OutlinedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        PhoneService.sendSms(
+                          context,
+                          booking.customerPhone,
+                        );
+                      },
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(52, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      child: const Icon(Icons.message_outlined),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSizes.md),
                 OutlinedButton.icon(

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/app_strings.dart';
+import '../../shared/widgets/offline_banner.dart';
 
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -31,7 +32,12 @@ class AppShell extends StatelessWidget {
       child: Scaffold(
         backgroundColor: AppColors.background,
         extendBody: true,
-        body: navigationShell,
+        body: Column(
+          children: [
+            const OfflineBanner(),
+            Expanded(child: navigationShell),
+          ],
+        ),
         bottomNavigationBar: CurvedNavigationBar(
           index: navigationShell.currentIndex,
           height: 60.0,

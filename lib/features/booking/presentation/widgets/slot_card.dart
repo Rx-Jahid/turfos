@@ -3,6 +3,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/constants/slot_config.dart';
 import '../../../../core/enums/booking_status.dart';
+import '../../../../core/services/phone_service.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/status_badge.dart';
 import '../../data/models/booking_model.dart';
@@ -218,13 +219,10 @@ class SlotCard extends StatelessWidget {
                       InkWell(
                         borderRadius: BorderRadius.circular(4),
                         onTap: () {
-                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('${b.customerName} কে কল করা হচ্ছে (${b.customerPhone})...'),
-                              duration: const Duration(seconds: 2),
-                              behavior: SnackBarBehavior.floating,
-                            ),
+                          PhoneService.callNumber(
+                            context,
+                            b.customerPhone,
+                            customerName: b.customerName,
                           );
                         },
                         child: const Padding(

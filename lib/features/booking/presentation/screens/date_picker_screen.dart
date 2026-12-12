@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/enums/booking_status.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../providers/booking_provider.dart';
 
@@ -35,6 +36,21 @@ class _DatePickerScreenState extends ConsumerState<DatePickerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final allBookings = ref.watch(allBookingsProvider);
+    final slots = ref.watch(slotsListProvider);
+    final activeBookings =
+        allBookings.where((b) => b.status != BookingStatus.free).toList();
+    final bookedDates = activeBookings
+        .map((b) => DateTime(b.date.year, b.date.month, b.date.day))
+        .toSet();
+    final selectedBookedSlots = activeBookings
+        .where((b) => AppDateUtils.isSameDay(b.date, _selected))
+        .map((b) => b.slotIndex)
+        .toSet()
+        .length;
+    final totalSlots = slots.length;
+    final freeSlots = (totalSlots - selectedBookedSlots).clamp(0, totalSlots);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -106,7 +122,7 @@ class _DatePickerScreenState extends ConsumerState<DatePickerScreen> {
 
               // Calendar Grid with Days
               Expanded(
-                child: _buildCalendarGrid(),
+                child: _buildCalendarGrid(bookedDates),
               ),
 
               // Legend
@@ -136,9 +152,9 @@ class _DatePickerScreenState extends ConsumerState<DatePickerScreen> {
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      '৭টি বুকিং · ৭টি স্লট ফাঁকা',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    Text(
+                      '$selectedBookedSlotsটি বুকিং · $freeSlotsটি স্লট ফাঁকা',
+                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -195,7 +211,7 @@ class _DatePickerScreenState extends ConsumerState<DatePickerScreen> {
     );
   }
 
-  Widget _buildCalendarGrid() {
+  Widget _buildCalendarGrid(Set<DateTime> bookedDates) {
     const weekdays = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহ', 'শুক্র', 'শনি'];
     final daysInMonth = DateTime(_displayedMonth.year, _displayedMonth.month + 1, 0).day;
     final firstWeekday = DateTime(_displayedMonth.year, _displayedMonth.month, 1).weekday % 7;
@@ -233,7 +249,7 @@ class _DatePickerScreenState extends ConsumerState<DatePickerScreen> {
               final dayNum = index - firstWeekday + 1;
               final dayDate = DateTime(_displayedMonth.year, _displayedMonth.month, dayNum);
               final isSelected = AppDateUtils.isSameDay(dayDate, _selected);
-              final hasBooking = dayNum % 2 == 0; // simulated bookings indicator
+              final hasBooking = bookedDates.contains(dayDate);
 
               return GestureDetector(
                 onTap: () => setState(() => _selected = dayDate),
