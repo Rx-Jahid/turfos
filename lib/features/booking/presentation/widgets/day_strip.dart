@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -27,15 +29,18 @@ class _DayStripState extends State<DayStrip> {
   late final ScrollController _scrollController;
   late DateTime _anchorDate;
   bool _playedPeek = false;
+  Timer? _peekTimer;
 
   @override
   void initState() {
     super.initState();
     _anchorDate = _normalize(widget.selectedDate);
-    _scrollController = ScrollController();
+    _scrollController = ScrollController(
+      initialScrollOffset: (_rangeRadius - 2) * _itemExtent,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _jumpToDate(widget.selectedDate);
-      _playScrollPeekHint();
+      _scheduleScrollPeekHint();
     });
   }
 
@@ -59,6 +64,7 @@ class _DayStripState extends State<DayStrip> {
 
   @override
   void dispose() {
+    _peekTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -93,25 +99,26 @@ class _DayStripState extends State<DayStrip> {
 
   /// Subtle peek animation on first render so users immediately notice
   /// that the date strip is horizontally scrollable.
-  Future<void> _playScrollPeekHint() async {
+  void _scheduleScrollPeekHint() {
     if (_playedPeek || !mounted || !_scrollController.hasClients) return;
     _playedPeek = true;
-    await Future.delayed(const Duration(milliseconds: 350));
-    if (!mounted || !_scrollController.hasClients) return;
-    final base = _offsetForDate(widget.selectedDate);
-    final maxExt = _scrollController.position.maxScrollExtent;
-    final peekTarget = (base + 36).clamp(0.0, maxExt);
-    await _scrollController.animateTo(
-      peekTarget,
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
-    );
-    if (!mounted || !_scrollController.hasClients) return;
-    await _scrollController.animateTo(
-      base,
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeInOutCubic,
-    );
+    _peekTimer = Timer(const Duration(milliseconds: 350), () async {
+      if (!mounted || !_scrollController.hasClients) return;
+      final base = _offsetForDate(widget.selectedDate);
+      final maxExt = _scrollController.position.maxScrollExtent;
+      final peekTarget = (base + 36).clamp(0.0, maxExt);
+      await _scrollController.animateTo(
+        peekTarget,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+      if (!mounted || !_scrollController.hasClients) return;
+      await _scrollController.animateTo(
+        base,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeInOutCubic,
+      );
+    });
   }
 
   @override
@@ -269,12 +276,16 @@ class _DayStripState extends State<DayStrip> {
               Icon(Icons.swipe_rounded,
                   size: 11, color: Colors.white.withOpacity(0.65)),
               const SizedBox(width: 4),
-              Text(
-                'তারিখ দেখতে ডানে-বামে স্ক্রল করুন',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: Colors.white.withOpacity(0.65),
-                  fontWeight: FontWeight.w500,
+              Flexible(
+                child: Text(
+                  'তারিখ দেখতে ডানে-বামে স্ক্রল করুন',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Colors.white.withOpacity(0.65),
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ],

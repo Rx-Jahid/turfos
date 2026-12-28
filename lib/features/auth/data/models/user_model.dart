@@ -10,6 +10,7 @@ class UserModel {
   final bool canAddEditBooking;
   final bool canViewReports;
   final bool canGiveDiscount;
+  final bool isBlocked;
 
   const UserModel({
     required this.id,
@@ -21,14 +22,41 @@ class UserModel {
     this.canAddEditBooking = true,
     this.canViewReports = true,
     this.canGiveDiscount = false,
+    this.isBlocked = false,
   });
 
   bool get isAdmin => role == UserRole.admin;
   bool get isManagerOrAdmin =>
       role == UserRole.admin || role == UserRole.manager;
-  bool get hasBookingPermission => isAdmin || canAddEditBooking;
-  bool get hasReportsPermission => isAdmin || canViewReports;
-  bool get hasDiscountPermission => isAdmin || canGiveDiscount;
+  bool get hasBookingPermission => !isBlocked && (isAdmin || canAddEditBooking);
+  bool get hasReportsPermission => !isBlocked && (isAdmin || canViewReports);
+  bool get hasDiscountPermission => !isBlocked && (isAdmin || canGiveDiscount);
+
+  UserModel copyWith({
+    String? id,
+    String? name,
+    String? phone,
+    String? userId,
+    UserRole? role,
+    String? turfName,
+    bool? canAddEditBooking,
+    bool? canViewReports,
+    bool? canGiveDiscount,
+    bool? isBlocked,
+  }) {
+    return UserModel(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      phone: phone ?? this.phone,
+      userId: userId ?? this.userId,
+      role: role ?? this.role,
+      turfName: turfName ?? this.turfName,
+      canAddEditBooking: canAddEditBooking ?? this.canAddEditBooking,
+      canViewReports: canViewReports ?? this.canViewReports,
+      canGiveDiscount: canGiveDiscount ?? this.canGiveDiscount,
+      isBlocked: isBlocked ?? this.isBlocked,
+    );
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -40,6 +68,7 @@ class UserModel {
       'canAddEditBooking': canAddEditBooking,
       'canViewReports': canViewReports,
       'canGiveDiscount': canGiveDiscount,
+      'isBlocked': isBlocked,
     };
   }
 
@@ -69,6 +98,7 @@ class UserModel {
       canAddEditBooking: map['canAddEditBooking'] as bool? ?? true,
       canViewReports: map['canViewReports'] as bool? ?? true,
       canGiveDiscount: map['canGiveDiscount'] as bool? ?? false,
+      isBlocked: map['isBlocked'] as bool? ?? false,
     );
   }
 }

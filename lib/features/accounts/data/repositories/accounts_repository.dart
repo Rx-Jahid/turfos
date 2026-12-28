@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../../../../core/services/firebase_service.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../models/expense_model.dart';
@@ -7,8 +9,11 @@ class AccountsRepository {
   final List<ExpenseModel> _entries = [];
   final List<QuickOptionModel> _quickOptions = [];
 
+  static const String _quickOptionsDoc = 'quick_options';
+
   AccountsRepository() {
     _initQuickOptions();
+    _syncQuickOptionsFromFirestore();
   }
 
   void _initQuickOptions() {
@@ -24,6 +29,49 @@ class AccountsRepository {
       const QuickOptionModel(id: 'q9', name: 'পার্কিং', defaultAmount: 50, isIncome: true),
       const QuickOptionModel(id: 'q10', name: 'বিজ্ঞাপন', defaultAmount: 1000, isIncome: true),
     ]);
+  }
+
+  void _syncQuickOptionsFromFirestore() {
+    if (!FirebaseService.isConfigured) return;
+    FirebaseService.firestore
+        .collection(FirebaseService.configCollection)
+        .doc(_quickOptionsDoc)
+        .snapshots()
+        .listen((DocumentSnapshot<Map<String, dynamic>> snap) {
+      final data = snap.data();
+      if (data == null) return;
+      final list = data['items'] as List<dynamic>?;
+      if (list == null) return;
+      _quickOptions
+        ..clear()
+        ..addAll(list.map((raw) {
+          final m = Map<String, dynamic>.from(raw as Map);
+          return QuickOptionModel(
+            id: m['id'] as String? ?? '',
+            name: m['name'] as String? ?? '',
+            defaultAmount: (m['defaultAmount'] as num?)?.toDouble() ?? 0,
+            isIncome: m['isIncome'] as bool? ?? false,
+          );
+        }));
+    }, onError: (_) {});
+  }
+
+  void _persistQuickOptions() {
+    if (!FirebaseService.isConfigured) return;
+    FirebaseService.firestore
+        .collection(FirebaseService.configCollection)
+        .doc(_quickOptionsDoc)
+        .set({
+      'items': _quickOptions
+          .map((q) => {
+                'id': q.id,
+                'name': q.name,
+                'defaultAmount': q.defaultAmount,
+                'isIncome': q.isIncome,
+              })
+          .toList(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }).catchError((_) {});
   }
 
   List<ExpenseModel> getAllEntries() => List.unmodifiable(_entries);
@@ -66,9 +114,11 @@ class AccountsRepository {
 
   void addQuickOption(QuickOptionModel option) {
     _quickOptions.add(option);
+    _persistQuickOptions();
   }
 
   void deleteQuickOption(String id) {
     _quickOptions.removeWhere((q) => q.id == id);
+    _persistQuickOptions();
   }
 }

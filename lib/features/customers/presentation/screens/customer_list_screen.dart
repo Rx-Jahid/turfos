@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
@@ -13,6 +12,7 @@ import '../../../../shared/widgets/liquid_glass_container.dart';
 import '../../../../shared/widgets/loading_widget.dart';
 import '../../../../shared/widgets/notification_bell_button.dart';
 import '../../../../shared/widgets/turf_header_background.dart';
+import '../../../rewards/presentation/providers/rewards_provider.dart';
 import '../../data/models/customer_model.dart';
 import '../../data/repositories/customer_repository.dart';
 import '../providers/customer_provider.dart';
@@ -144,8 +144,7 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                         hintText: '01XXXXXXXXX',
                       ),
                       validator: (v) {
-                        final digits =
-                            (v ?? '').replaceAll(RegExp(r'\D'), '');
+                        final digits = (v ?? '').replaceAll(RegExp(r'\D'), '');
                         if (digits.length < 10) {
                           return 'সঠিক মোবাইল নম্বর লিখুন';
                         }
@@ -208,8 +207,8 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                                   due: existing?.due ?? 0,
                                   rank: existing?.rank ??
                                       (allCustomers.length + 1),
-                                  isRegular:
-                                      isRegular || (existing?.isRegular ?? false),
+                                  isRegular: isRegular ||
+                                      (existing?.isRegular ?? false),
                                 );
 
                                 await ref
@@ -232,7 +231,8 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                                 if (ctx.mounted) {
                                   ScaffoldMessenger.of(ctx).showSnackBar(
                                     SnackBar(
-                                      content: Text('সেভ করতে সমস্যা হয়েছে: $e'),
+                                      content:
+                                          Text('সেভ করতে সমস্যা হয়েছে: $e'),
                                       backgroundColor: const Color(0xFFC62828),
                                     ),
                                   );
@@ -264,6 +264,8 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
     final allCustomers = ref.watch(customersListProvider);
     final customers = _applyFilterAndSearch(allCustomers);
     final isLoading = ref.watch(customersLoadingProvider);
+    ref.watch(rewardsStateProvider);
+    final activeCycle = ref.read(rewardsStateProvider.notifier).activeCycle;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -337,11 +339,13 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                     Container(
                       decoration: BoxDecoration(
                         color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(AppSizes.radiusFull),
+                        borderRadius:
+                            BorderRadius.circular(AppSizes.radiusFull),
                         border: Border.all(color: AppColors.border),
                       ),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppSizes.radiusFull),
+                        borderRadius:
+                            BorderRadius.circular(AppSizes.radiusFull),
                         child: TextField(
                           controller: _searchController,
                           onChanged: (_) => setState(() {}),
@@ -353,7 +357,8 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                             suffixIcon: _searchController.text.isNotEmpty
                                 ? IconButton(
                                     icon: const Icon(Icons.close_rounded,
-                                        size: 18, color: AppColors.textTertiary),
+                                        size: 18,
+                                        color: AppColors.textTertiary),
                                     onPressed: () {
                                       _searchController.clear();
                                       setState(() {});
@@ -386,16 +391,16 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                   borderRadius: BorderRadius.circular(AppSizes.radiusLg),
                   border: Border.all(color: AppColors.winnerBorder),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.emoji_events_outlined,
+                    const Icon(Icons.emoji_events_outlined,
                         color: AppColors.winnerFg, size: 26),
-                    SizedBox(width: AppSizes.md),
+                    const SizedBox(width: AppSizes.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             AppStrings.rewardBanner,
                             style: TextStyle(
                                 fontSize: 13,
@@ -403,14 +408,14 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                                 color: AppColors.winnerFg),
                           ),
                           Text(
-                            '(২০২৬)',
-                            style: TextStyle(
+                            'সাইকেল #${activeCycle.cycleNumber} (${DateTime.now().year}) · পূর্ণাঙ্গ র‍্যাংকিং দেখুন',
+                            style: const TextStyle(
                                 fontSize: 12, color: AppColors.winnerFg),
                           ),
                         ],
                       ),
                     ),
-                    Icon(Icons.chevron_right_rounded, color: Color(0xFF8A5300)),
+                    const Icon(Icons.chevron_right_rounded, color: Color(0xFF8A5300)),
                   ],
                 ),
               ),

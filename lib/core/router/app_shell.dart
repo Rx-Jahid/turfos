@@ -1,13 +1,16 @@
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/data/models/user_model.dart';
+import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../shared/widgets/offline_banner.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_strings.dart';
-import '../../shared/widgets/offline_banner.dart';
 
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
@@ -20,7 +23,22 @@ class AppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<UserModel>(currentUserProvider, (prev, next) async {
+      if (next.isBlocked && (prev == null || !prev.isBlocked)) {
+        await ref.read(authRepositoryProvider).logout();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('আপনার অ্যাকাউন্টটি অ্যাডমিন দ্বারা ব্লক করা হয়েছে।'),
+              backgroundColor: Color(0xFFC62828),
+            ),
+          );
+          context.go('/login');
+        }
+      }
+    });
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,

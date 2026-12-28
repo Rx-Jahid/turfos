@@ -97,16 +97,49 @@ class NotificationService {
 
   static Future<void> _saveFcmToken(String token) async {
     if (!FirebaseService.isConfigured) return;
+    final uid = FirebaseService.auth.currentUser?.uid;
+    if (uid == null) return;
     try {
-      final uid = FirebaseService.auth.currentUser?.uid ?? 'staff_device';
       await FirebaseService.firestore.collection('fcm_tokens').doc(uid).set({
         'token': token,
+        'tokens': FieldValue.arrayUnion([token]),
         'platform': defaultTargetPlatform.name,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('Failed to save FCM token: $e');
     }
+  }
+
+  /// Registers the current device's FCM token under the signed-in user.
+  static Future<void> registerCurrentUserToken() async {
+    if (!FirebaseService.isConfigured) return;
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) {
+        await _saveFcmToken(token);
+      }
+    } catch (_) {}
+  }
+
+  /// Removes this device's FCM token from the current user on logout so
+  /// a subsequent user on the same device won't receive the previous user's pushes.
+  static Future<void> unregisterCurrentUserToken() async {
+    if (!FirebaseService.isConfigured) return;
+    final uid = FirebaseService.auth.currentUser?.uid;
+    if (uid == null) return;
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) {
+        await FirebaseService.firestore
+            .collection('fcm_tokens')
+            .doc(uid)
+            .update({
+          'tokens': FieldValue.arrayRemove([token]),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (_) {}
   }
 
   static Future<void> _saveIncomingNotification({

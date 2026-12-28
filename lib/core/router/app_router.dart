@@ -50,9 +50,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             !user.isManagerOrAdmin) {
           return '/settings';
         }
-        if (path == '/give-reward' && !user.hasDiscountPermission) {
-          return '/rewards';
-        }
       }
       return null;
     },

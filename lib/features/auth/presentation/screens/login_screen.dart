@@ -177,7 +177,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () {},
+                        onPressed: () {
+                          showDialog<void>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('পাসওয়ার্ড রিসেট'),
+                              content: const Text(
+                                'স্টাফ বা ম্যানেজার অ্যাকাউন্টের পাসওয়ার্ড ভুলে গেলে টার্ফ অ্যাডমিনের সাথে যোগাযোগ করুন অথবা Firebase Console থেকে পাসওয়ার্ড রিসেট করুন।',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text('ঠিক আছে'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
                         child: const Text(AppStrings.forgotPassword,
                             style: TextStyle(color: AppColors.primary)),
                       ),

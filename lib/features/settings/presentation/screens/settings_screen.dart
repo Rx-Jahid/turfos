@@ -12,6 +12,7 @@ import '../../../../shared/widgets/liquid_glass_container.dart';
 import '../../../../shared/widgets/loading_widget.dart';
 import '../../../../shared/widgets/turf_header_background.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import 'team_management_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -124,6 +125,7 @@ class SettingsScreen extends ConsumerWidget {
                           else
                             ...teamMembers.map((m) {
                             return ListTile(
+                            onTap: () => context.pushNamed(RouteNames.teamManagement),
                             leading: CircleAvatar(
                               radius: 16,
                               backgroundColor: const Color(0xFFE8F5E9),
@@ -134,7 +136,20 @@ class SettingsScreen extends ConsumerWidget {
                                 style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
                               ),
                             ),
-                            title: Text(m.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            title: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(m.name,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                                ),
+                                if (m.isBlocked) ...[
+                                  const SizedBox(width: 6),
+                                  const Text('(ব্লকড)',
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFC62828))),
+                                ],
+                              ],
+                            ),
                             trailing: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
@@ -194,6 +209,10 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: AppSizes.sm),
 
                   if (currentUser.isManagerOrAdmin) ...[
+                    _settingRow(Icons.manage_accounts_outlined, 'টিম ম্যানেজমেন্ট (ব্লক / ডিলিট / পাসওয়ার্ড)', () {
+                      context.pushNamed(RouteNames.teamManagement);
+                    }),
+                    const SizedBox(height: 8),
                     _settingRow(Icons.schedule_rounded, AppStrings.slotPriceSettings, () {
                       context.pushNamed(RouteNames.slotPriceSettings);
                     }),
@@ -203,6 +222,15 @@ class SettingsScreen extends ConsumerWidget {
                     }),
                     const SizedBox(height: 8),
                   ],
+                  _settingRow(Icons.lock_reset_rounded, 'পাসওয়ার্ড পরিবর্তন', () {
+                    TeamManagementScreen.showChangePasswordDialog(
+                      context,
+                      ref,
+                      member: currentUser,
+                      isSelf: true,
+                    );
+                  }),
+                  const SizedBox(height: 8),
                   _settingRow(
                     Icons.logout_rounded,
                     AppStrings.logout,

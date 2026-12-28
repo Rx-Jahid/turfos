@@ -85,7 +85,7 @@ class AppStrings {
   static const String customerTitle = 'কাস্টমার';
   static const String searchCustomer = 'নাম বা ফোন নাম্বার দিয়ে খুঁজুন';
   static const String customerProfile = 'কাস্টমার প্রোফাইল';
-  static const String rewardBanner = 'বছর শেষে ফ্রি স্লট / গিফট: শীর্ষ ৩ জন কাস্টমার';
+  static const String rewardBanner = 'প্রতি সাইকেল শেষে ফ্রি স্লট / গিফট: শীর্ষস্থানীয় কাস্টমার';
   static const String totalBookings = 'মোট বুকিং';
   static const String totalPaid = 'মোট দিয়েছে';
   static const String totalDiscount = 'মোট ডিসকাউন্ট';

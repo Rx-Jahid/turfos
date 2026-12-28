@@ -63,6 +63,27 @@ class TeamMembersNotifier extends StateNotifier<List<UserModel>> {
     }
   }
 
+  Future<void> updateMember(UserModel user) async {
+    await _repo.updateTeamMember(user);
+    if (mounted) {
+      state = _repo.teamMembers;
+    }
+  }
+
+  Future<void> setMemberBlocked(String id, bool isBlocked) async {
+    await _repo.setMemberBlocked(id, isBlocked);
+    if (mounted) {
+      state = _repo.teamMembers;
+    }
+  }
+
+  Future<void> deleteMember(String id) async {
+    await _repo.deleteTeamMember(id);
+    if (mounted) {
+      state = _repo.teamMembers;
+    }
+  }
+
   @override
   void dispose() {
     _sub?.cancel();
