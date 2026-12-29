@@ -21,10 +21,10 @@ class CreateAccountScreen extends ConsumerStatefulWidget {
 
 class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
   UserRole _role = UserRole.manager;
-  final _nameController = TextEditingController(text: 'করিম উদ্দিন');
-  final _phoneController = TextEditingController(text: '01811-111111');
-  final _userIdController = TextEditingController(text: 'karim01');
-  final _passwordController = TextEditingController(text: 'Tk@4821');
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _userIdController = TextEditingController();
+  final _passwordController = TextEditingController();
 
   bool _canAddEditBooking = true;
   bool _canViewReports = true;
@@ -223,28 +223,50 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
 
             ElevatedButton(
               onPressed: () async {
+                final name = _nameController.text.trim();
+                final userId = _userIdController.text.trim();
+                final password = _passwordController.text;
+                if (name.isEmpty || userId.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('অনুগ্রহ করে নাম ও ইউজার আইডি লিখুন')),
+                  );
+                  return;
+                }
+                if (password.length < 6) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে')),
+                  );
+                  return;
+                }
                 final online = await ConnectivityService.ensureOnline(context);
                 if (!online || !context.mounted) return;
                 final newMember = UserModel(
                   id: Helpers.generateId(),
-                  name: _nameController.text.trim().isEmpty ? 'নতুন সদস্য' : _nameController.text.trim(),
+                  name: name,
                   phone: _phoneController.text.trim(),
-                  userId: _userIdController.text.trim(),
+                  userId: userId,
                   role: _role,
                   turfName: 'Sabdi Bhai Bhai Turf Zone',
                   canAddEditBooking: _canAddEditBooking,
                   canViewReports: _canViewReports,
                   canGiveDiscount: _canGiveDiscount,
                 );
-                await ref.read(teamMembersProvider.notifier).addMember(
-                      newMember,
-                      password: _passwordController.text,
-                    );
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('${newMember.name} অ্যাকাউন্ট তৈরি হয়েছে!')),
-                );
-                context.pop();
+                try {
+                  await ref.read(teamMembersProvider.notifier).addMember(
+                        newMember,
+                        password: password,
+                      );
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('${newMember.name} অ্যাকাউন্ট তৈরি হয়েছে!')),
+                  );
+                  context.pop();
+                } catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('অ্যাকাউন্ট তৈরি ব্যর্থ হয়েছে: $e')),
+                  );
+                }
               },
               child: const Text('অ্যাকাউন্ট তৈরি করুন'),
             ),

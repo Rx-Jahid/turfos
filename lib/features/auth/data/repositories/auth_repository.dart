@@ -164,13 +164,9 @@ class AuthRepository {
   }
 
   Future<void> addTeamMember(UserModel user, {String? password}) async {
-    _teamMembers.add(user);
+    UserModel savedUser = user;
     if (FirebaseService.isConfigured) {
-      await FirebaseService.firestore
-          .collection(FirebaseService.usersCollection)
-          .doc(user.id)
-          .set(user.toMap());
-
+      String? authUid;
       if (password != null && password.length >= 6) {
         FirebaseApp? secondaryApp;
         try {
@@ -178,16 +174,29 @@ class AuthRepository {
             name: 'memberCreator_${DateTime.now().millisecondsSinceEpoch}',
             options: Firebase.app().options,
           );
-          await FirebaseAuth.instanceFor(app: secondaryApp)
-              .createUserWithEmailAndPassword(
+          final secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
+          final cred = await secondaryAuth.createUserWithEmailAndPassword(
             email: _toAuthEmail(user.userId),
             password: password,
           );
+          authUid = cred.user?.uid;
+          await secondaryAuth.signOut();
         } finally {
           await secondaryApp?.delete();
         }
       }
+
+      if (authUid != null && authUid.isNotEmpty) {
+        savedUser = user.copyWith(id: authUid);
+      }
+
+      await FirebaseService.firestore
+          .collection(FirebaseService.usersCollection)
+          .doc(savedUser.id)
+          .set(savedUser.toMap());
     }
+    _teamMembers.removeWhere((m) => m.id == savedUser.id);
+    _teamMembers.add(savedUser);
   }
 
   Future<void> updateTeamMember(UserModel user) async {

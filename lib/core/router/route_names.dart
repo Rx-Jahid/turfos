@@ -2,7 +2,6 @@ class RouteNames {
   RouteNames._();
 
   static const String login = 'login';
-  static const String register = 'register';
   static const String bookings = 'bookings';
   static const String bookingForm = 'bookingForm';
   static const String datePicker = 'datePicker';

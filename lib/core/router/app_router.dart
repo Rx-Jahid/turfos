@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/screens/login_screen.dart';
-import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/booking/presentation/screens/booking_list_screen.dart';
 import '../../features/booking/presentation/screens/booking_form_screen.dart';
 import '../../features/booking/presentation/screens/date_picker_screen.dart';
@@ -29,7 +28,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: StorageService.isLoggedIn ? '/bookings' : '/login',
     redirect: (context, state) {
       final path = state.matchedLocation;
-      final isAuthRoute = path == '/login' || path == '/register';
+      final isAuthRoute = path == '/login';
 
       if (FirebaseService.isConfigured) {
         final loggedIn = StorageService.isLoggedIn;
@@ -59,12 +58,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: RouteNames.login,
         pageBuilder: (context, state) =>
             _buildTransitionPage(state, const LoginScreen()),
-      ),
-      GoRoute(
-        path: '/register',
-        name: RouteNames.register,
-        pageBuilder: (context, state) =>
-            _buildTransitionPage(state, const RegisterScreen()),
       ),
       StatefulShellRoute(
         builder: (context, state, navigationShell) =>
