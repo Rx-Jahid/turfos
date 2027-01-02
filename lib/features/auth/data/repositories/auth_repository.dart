@@ -94,65 +94,100 @@ class AuthRepository {
     }
     final trimmed = id.trim();
     final email = _toAuthEmail(trimmed);
-    final cred = await FirebaseService.auth.signInWithEmailAndPassword(
-      email: email,
-      password: password,
-    );
-
-    // Sync user profile from Firestore `users` collection and enforce block/delete
-    UserModel? matchedUser;
-    bool hasUsersInFirestore = false;
+    StorageService.setAuthenticating(true);
     try {
-      final uid = cred.user?.uid;
-      final extractedId = _extractUserId(cred.user?.email ?? email);
-      final emailLocalPart =
-          email.contains('@') ? email.split('@').first.toLowerCase() : '';
-      final snap = await FirebaseService.firestore
-          .collection(FirebaseService.usersCollection)
-          .get();
-      hasUsersInFirestore = snap.docs.isNotEmpty;
+      final cred = await FirebaseService.auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
 
-      for (final doc in snap.docs) {
-        final user = UserModel.fromMap(doc.data(), doc.id);
-        final memberId = user.userId.trim().toLowerCase();
-        if (memberId == extractedId.toLowerCase() ||
-            memberId == email.toLowerCase() ||
-            (emailLocalPart.isNotEmpty && memberId == emailLocalPart) ||
-            (uid != null && user.id == uid)) {
-          matchedUser = user;
-          break;
+      // Sync user profile from Firestore `users` collection and enforce block/delete
+      UserModel? matchedUser;
+      bool hasUsersInFirestore = false;
+      try {
+        final uid = cred.user?.uid;
+        final extractedId = _extractUserId(cred.user?.email ?? email);
+        final emailLocalPart =
+            email.contains('@') ? email.split('@').first.toLowerCase() : '';
+        final snap = await FirebaseService.firestore
+            .collection(FirebaseService.usersCollection)
+            .get();
+        hasUsersInFirestore = snap.docs.isNotEmpty;
+
+        for (final doc in snap.docs) {
+          final user = UserModel.fromMap(doc.data(), doc.id);
+          final memberId = user.userId.trim().toLowerCase();
+          if (memberId == extractedId.toLowerCase() ||
+              memberId == email.toLowerCase() ||
+              (emailLocalPart.isNotEmpty && memberId == emailLocalPart) ||
+              (uid != null && user.id == uid)) {
+            matchedUser = user;
+            break;
+          }
         }
-      }
 
-      if (matchedUser != null) {
-        if (matchedUser.isBlocked) {
+        if (matchedUser != null) {
+          if (matchedUser.isBlocked) {
+            await FirebaseService.auth.signOut();
+            await StorageService.clearSession();
+            throw Exception('আপনার অ্যাকাউন্টটি অ্যাডমিন দ্বারা ব্লক করা হয়েছে।');
+          }
+          if (uid != null && matchedUser.id != uid) {
+            final migrated = matchedUser.copyWith(id: uid);
+            await FirebaseService.firestore
+                .collection(FirebaseService.usersCollection)
+                .doc(uid)
+                .set(migrated.toMap());
+            matchedUser = migrated;
+          }
+          _teamMembers.removeWhere((m) => m.id == matchedUser!.id);
+          _teamMembers.add(matchedUser);
+          await StorageService.setUserProfile(
+            name: matchedUser.name,
+            role: matchedUser.role.name,
+          );
+        } else if (hasUsersInFirestore &&
+            extractedId.toLowerCase() != 'admin' &&
+            emailLocalPart != 'admin') {
           await FirebaseService.auth.signOut();
           await StorageService.clearSession();
-          throw Exception('আপনার অ্যাকাউন্টটি অ্যাডমিন দ্বারা ব্লক করা হয়েছে।');
+          throw Exception('এই অ্যাকাউন্টটি মুছে ফেলা হয়েছে বা অনুমোদিত নয়।');
+        } else if (uid != null) {
+          final adminUser = UserModel(
+            id: uid,
+            name: (cred.user?.displayName != null &&
+                    cred.user!.displayName!.isNotEmpty)
+                ? cred.user!.displayName!
+                : 'অ্যাডমিন',
+            phone: cred.user?.phoneNumber ?? '',
+            userId: extractedId.isNotEmpty ? extractedId : 'admin',
+            role: UserRole.admin,
+            turfName: 'Sabdi Bhai Bhai Turf Zone',
+          );
+          await FirebaseService.firestore
+              .collection(FirebaseService.usersCollection)
+              .doc(uid)
+              .set(adminUser.toMap());
+          _teamMembers.removeWhere((m) => m.id == uid);
+          _teamMembers.add(adminUser);
+          await StorageService.setUserProfile(
+            name: adminUser.name,
+            role: adminUser.role.name,
+          );
         }
-        _teamMembers.removeWhere((m) => m.id == matchedUser!.id);
-        _teamMembers.add(matchedUser);
-        await StorageService.setUserProfile(
-          name: matchedUser.name,
-          role: matchedUser.role.name,
-        );
-      } else if (hasUsersInFirestore &&
-          extractedId.toLowerCase() != 'admin' &&
-          emailLocalPart != 'admin') {
-        await FirebaseService.auth.signOut();
-        await StorageService.clearSession();
-        throw Exception('এই অ্যাকাউন্টটি মুছে ফেলা হয়েছে বা অনুমোদিত নয়।');
+      } catch (e) {
+        if (e is Exception &&
+            (e.toString().contains('ব্লক') || e.toString().contains('মুছে'))) {
+          rethrow;
+        }
       }
-    } catch (e) {
-      if (e is Exception &&
-          (e.toString().contains('ব্লক') || e.toString().contains('মুছে'))) {
-        rethrow;
-      }
-    }
 
-    await StorageService.setLoggedIn(true);
-    await NotificationService.registerCurrentUserToken();
-    return true;
+      await StorageService.setLoggedIn(true);
+      await NotificationService.registerCurrentUserToken();
+      return true;
+    } finally {
+      StorageService.setAuthenticating(false);
+    }
   }
 
   Future<void> logout() async {
@@ -226,13 +261,13 @@ class AuthRepository {
   }
 
   Future<void> deleteTeamMember(String id) async {
-    _teamMembers.removeWhere((m) => m.id == id);
     if (FirebaseService.isConfigured) {
       await FirebaseService.firestore
           .collection(FirebaseService.usersCollection)
           .doc(id)
           .delete();
     }
+    _teamMembers.removeWhere((m) => m.id == id);
   }
 
   Future<void> changeOwnPassword({

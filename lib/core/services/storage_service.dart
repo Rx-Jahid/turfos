@@ -11,12 +11,16 @@ class StorageService {
     _prefs = await SharedPreferences.getInstance();
   }
 
+  static bool _isAuthenticating = false;
+
+  static void setAuthenticating(bool val) => _isAuthenticating = val;
+
   static bool get isLoggedIn {
-    final stored = _prefs?.getBool('is_logged_in') ?? false;
     if (FirebaseService.isConfigured) {
-      return stored && FirebaseService.auth.currentUser != null;
+      if (_isAuthenticating) return false;
+      return FirebaseService.auth.currentUser != null;
     }
-    return stored;
+    return _prefs?.getBool('is_logged_in') ?? false;
   }
 
   static Future<void> setLoggedIn(bool val) async =>

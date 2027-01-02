@@ -682,12 +682,19 @@ class TeamManagementScreen extends ConsumerWidget {
     );
     if (confirmed != true || !context.mounted) return;
 
-    await ref.read(teamMembersProvider.notifier).deleteMember(member.id);
-
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${member.name}-কে ডিলিট করা হয়েছে')),
-      );
+    try {
+      await ref.read(teamMembersProvider.notifier).deleteMember(member.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${member.name}-কে ডিলিট করা হয়েছে')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ডিলিট ব্যর্থ হয়েছে: $e')),
+        );
+      }
     }
   }
 }

@@ -37,6 +37,13 @@ class FirebaseService {
         }
       }
       _initialized = true;
+      // Wait briefly for Firebase Auth to restore persisted session before routing
+      try {
+        await auth.authStateChanges().first.timeout(
+              const Duration(seconds: 3),
+              onTimeout: () => auth.currentUser,
+            );
+      } catch (_) {}
     } catch (e) {
       // Safe fallback when google-services.json / firebase_options.dart is not yet added
       _initialized = false;

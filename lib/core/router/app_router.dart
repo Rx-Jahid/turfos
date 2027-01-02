@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,8 +26,12 @@ import 'app_shell.dart';
 import 'route_names.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshListenable = _AuthRefreshListenable();
+  ref.onDispose(refreshListenable.dispose);
+
   return GoRouter(
     initialLocation: StorageService.isLoggedIn ? '/bookings' : '/login',
+    refreshListenable: refreshListenable,
     redirect: (context, state) {
       final path = state.matchedLocation;
       final isAuthRoute = path == '/login';
@@ -256,5 +262,23 @@ class _AnimatedBranchContainerState extends State<_AnimatedBranchContainer> {
       physics: const NeverScrollableScrollPhysics(),
       children: widget.children,
     );
+  }
+}
+
+class _AuthRefreshListenable extends ChangeNotifier {
+  StreamSubscription<dynamic>? _sub;
+
+  _AuthRefreshListenable() {
+    if (FirebaseService.isConfigured) {
+      _sub = FirebaseService.auth.authStateChanges().listen((_) {
+        notifyListeners();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 }

@@ -56,37 +56,46 @@ class AppShell extends ConsumerWidget {
             Expanded(child: navigationShell),
           ],
         ),
-        bottomNavigationBar: CurvedNavigationBar(
-          index: navigationShell.currentIndex,
-          height: 60.0,
-          items: const <Widget>[
-            Tooltip(
-              message: AppStrings.accounts,
-              child: Icon(Icons.account_balance_wallet_rounded, size: 25, color: Colors.white),
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CurvedNavigationBar(
+              index: navigationShell.currentIndex,
+              height: 60.0,
+              items: const <Widget>[
+                Tooltip(
+                  message: AppStrings.accounts,
+                  child: Icon(Icons.account_balance_wallet_rounded, size: 25, color: Colors.white),
+                ),
+                Tooltip(
+                  message: AppStrings.reports,
+                  child: Icon(Icons.analytics_rounded, size: 25, color: Colors.white),
+                ),
+                Tooltip(
+                  message: AppStrings.bookings,
+                  child: Icon(Icons.calendar_month_rounded, size: 27, color: Colors.white),
+                ),
+                Tooltip(
+                  message: AppStrings.customers,
+                  child: Icon(Icons.people_rounded, size: 25, color: Colors.white),
+                ),
+                Tooltip(
+                  message: AppStrings.settings,
+                  child: Icon(Icons.settings_rounded, size: 25, color: Colors.white),
+                ),
+              ],
+              color: AppColors.primaryDark,
+              buttonBackgroundColor: AppColors.primaryLight,
+              backgroundColor: Colors.transparent,
+              animationCurve: Curves.easeOutCubic,
+              animationDuration: const Duration(milliseconds: 280),
+              onTap: _onItemTapped,
             ),
-            Tooltip(
-              message: AppStrings.reports,
-              child: Icon(Icons.analytics_rounded, size: 25, color: Colors.white),
-            ),
-            Tooltip(
-              message: AppStrings.bookings,
-              child: Icon(Icons.calendar_month_rounded, size: 27, color: Colors.white),
-            ),
-            Tooltip(
-              message: AppStrings.customers,
-              child: Icon(Icons.people_rounded, size: 25, color: Colors.white),
-            ),
-            Tooltip(
-              message: AppStrings.settings,
-              child: Icon(Icons.settings_rounded, size: 25, color: Colors.white),
+            Container(
+              color: AppColors.primaryDark,
+              height: MediaQuery.viewPaddingOf(context).bottom,
             ),
           ],
-          color: AppColors.primaryDark,
-          buttonBackgroundColor: AppColors.primaryLight,
-          backgroundColor: Colors.transparent,
-          animationCurve: Curves.easeOutCubic,
-          animationDuration: const Duration(milliseconds: 280),
-          onTap: _onItemTapped,
         ),
       ),
     );
